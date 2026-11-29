@@ -86,19 +86,26 @@
         @endforeach
     </ul>
 
-    {{-- 2. Two checks, one line each. --}}
+    {{-- 2. Two checks, one line each, in plain words. Below 5 reviewed surveys ($cmpMinSurveys) the AI figure is
+         flagged as too early to judge (one untouched AI draft scores 100%). --}}
+    @php($cmpMinSurveys = 5)
     <div class="cmp-chips">
-        <div class="cmp-chip" title="Share of the approved areas that the satellite also recorded as mangrove. Small or newly planted stands are below its 30 m detail, so this is expected to be low.">
+        <div class="cmp-chip" title="Of the approved mangrove area, the share the Global Mangrove Watch satellite (about 30 m detail) also recorded as mangrove. Small, narrow or newly planted stands are below its detail, so a low figure is expected and is not an error by itself.">
             <i class="bi bi-globe-asia-australia" aria-hidden="true"></i>
-            <span class="cmp-chip-label">Satellite agreement</span>
-            <strong>{{ $agree ? $cmpPct($agree['agreement']) : '—' }}</strong>
+            <span class="cmp-chip-label">Satellite also sees mangroves on</span>
+            @if($agree)
+                <strong>{{ $cmpPct($agree['agreement']) }}</strong>
+                <span class="cmp-chip-note">of the mapped area</span>
+            @else
+                <span class="cmp-chip-note">no approved areas to check yet</span>
+            @endif
         </div>
-        <div class="cmp-chip" title="How closely the AI's mangrove areas matched the boundaries people reviewed (F1 score; 1.00 is a perfect match).">
+        <div class="cmp-chip" title="How closely the AI's draft of the mangrove areas matched the final boundary after people reviewed it (F1 score, shown as a percentage; 100% means the draft was kept as it was).">
             <i class="bi bi-cpu" aria-hidden="true"></i>
-            <span class="cmp-chip-label">AI accuracy</span>
+            <span class="cmp-chip-label">AI drafts matched final boundaries</span>
             @if($acc['count'] > 0)
-                <strong>{{ $cmpScore($acc['pooled']['f1']) }}</strong>
-                <span class="cmp-chip-note">F1 · {{ $acc['count'] }} {{ Str::plural('survey', $acc['count']) }}</span>
+                <strong>{{ $acc['pooled']['f1'] === null ? '—' : number_format($acc['pooled']['f1'] * 100, 0).'%' }}</strong>
+                <span class="cmp-chip-note">{{ $acc['count'] }} {{ Str::plural('survey', $acc['count']) }}{{ $acc['count'] < $cmpMinSurveys ? ', too few to judge' : '' }}</span>
             @else
                 <span class="cmp-chip-note">no reviewed drone surveys yet</span>
             @endif
@@ -220,7 +227,7 @@
 
     /* Two one-line checks. */
     .cmp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-    .cmp-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 7px 12px; border-radius: 999px; background: var(--bg-f5f7f6, #f5f7f6); border: 1px solid var(--bd-e0e8e0, #e0e8e0); font-size: 12.5px; color: var(--fg-4a6a4a, #4a6a4a); cursor: help; }
+    .cmp-chip { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; max-width: 100%; padding: 7px 12px; border-radius: 16px; background: var(--bg-f5f7f6, #f5f7f6); border: 1px solid var(--bd-e0e8e0, #e0e8e0); font-size: 12.5px; color: var(--fg-4a6a4a, #4a6a4a); cursor: help; }
     .cmp-chip i { color: var(--fg-1e9e62, #1e9e62); align-self: center; }
     .cmp-chip strong { font-size: 14px; color: var(--fg-1a2e1a, #1a2e1a); }
     .cmp-chip-note { font-size: 11.5px; color: var(--fg-6a8a6a, #6a8a6a); }
