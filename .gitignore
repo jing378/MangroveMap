@@ -90,3 +90,5 @@ recent-laravel-log.txt
 /.mcp.json
 
 /video/
+
+__pycache__/
