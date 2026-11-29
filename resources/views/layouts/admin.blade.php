@@ -61,6 +61,33 @@
             opacity: 0.8;
         }
 
+        /* "MangroveMap Super Admin" is long for a phone header: smaller, and cut with "…" if it still won't fit. */
+        @media (max-width: 480px) {
+            .header-left {
+                min-width: 0;
+                gap: 6px !important;
+            }
+
+            .logo {
+                min-width: 0;
+                gap: 8px;
+                font-size: 14px;
+                letter-spacing: -0.2px;
+            }
+
+            .logo span {
+                overflow: hidden;
+                white-space: nowrap;
+                text-overflow: ellipsis;
+            }
+
+            .logo-mark {
+                flex: 0 0 32px;
+                width: 32px;
+                height: 32px;
+            }
+        }
+
         .logo:focus-visible {
             outline: 3px solid rgba(30, 158, 98, 0.35);
             outline-offset: 3px;
@@ -667,7 +694,7 @@
             {{-- Goes to the user's own dashboard (reloads it when already there). --}}
             <a href="{{ auth()->user()->homeRoute() }}" class="logo" aria-label="MangroveMap, go to your dashboard" title="Go to your dashboard">
                 <div class="logo-mark"><img src="/icon-192.png" alt=""></div>
-                <span>MangroveMap{{ auth()->user()->isAdmin() ? ' Admin' : '' }}</span>
+                <span>MangroveMap{{ auth()->user()->isSuperAdmin() ? ' Super Admin' : (auth()->user()->isAdmin() ? ' Admin' : '') }}</span>
             </a>
         </div>
 

@@ -94,7 +94,8 @@ class SuperAdminApprovalTest extends TestCase
         $this->assertCount(0, $this->approvalAlerts($super), 'The bell item goes once the request is decided.');
         $decided = $admin->notifications()->sole();
         $this->assertSame('approval_decided', $decided->data['type']);
-        $this->assertSame('Request approved', $decided->data['title']);
+        $this->assertSame('Request approved: Delete delineation', $decided->data['title']);
+        $this->assertSame('approved', $decided->data['decision']);
         $this->assertDatabaseHas('user_activities', ['user_id' => $super->id, 'activity' => 'Deleted delineation: Sogod Bay Stand']);
     }
 

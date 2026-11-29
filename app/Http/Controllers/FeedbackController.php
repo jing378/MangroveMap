@@ -60,6 +60,8 @@ class FeedbackController extends Controller
 
     public function index(Request $request)
     {
+        $request->user()->markAlertsRead('feedback');
+
         // Bad filter values are dropped instead of failing the page.
         $filters = Validator::make($request->query(), [
             'search' => ['nullable', 'string', 'max:255'],
@@ -150,8 +152,9 @@ class FeedbackController extends Controller
     private function notifyAdmins(Feedback $feedback, User $sender): void
     {
         try {
+            // Regular admins handle feedback; super admins only while there are none.
             Notification::send(
-                User::admins()->get(),
+                User::workAlertRecipients(),
                 new AdminAlert(
                     'New feedback: '.$feedback->typeLabel(),
                     Str::limit($feedback->message, 160),

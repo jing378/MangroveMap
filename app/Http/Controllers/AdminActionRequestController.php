@@ -20,6 +20,7 @@ class AdminActionRequestController extends Controller
     {
         $viewer = $request->user();
         abort_unless($viewer->isAdmin(), 403);
+        $viewer->markAlertsRead('approval_request', 'approval_decided');
 
         $status = array_key_exists((string) $request->query('status'), AdminActionRequest::STATUSES)
             ? (string) $request->query('status')

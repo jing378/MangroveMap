@@ -460,7 +460,7 @@ class AdminActions
         try {
             Notification::send(User::superAdmins()->get(), new AdminAlert(
                 'Approval needed: '.$request->actionLabel(),
-                $requester->name.' asked to: '.$request->summary().'. Nothing changes until a super administrator approves it.',
+                $requester->name.' asked to: '.$request->summary().'. Nothing changes until you approve it.',
                 'approval_request',
                 route('admin.approvals.index', [], false),
                 'Review',
@@ -488,13 +488,15 @@ class AdminActions
 
         try {
             $requester->notify(new AdminAlert(
-                $approved ? 'Request approved' : 'Request rejected',
+                ($approved ? 'Request approved: ' : 'Request rejected: ').$request->actionLabel(),
                 ($approved ? 'Approved and done: ' : 'Not approved, nothing was changed: ').$request->summary().'.'
                     .($request->decision_note ? ' Note: '.$request->decision_note : ''),
                 'approval_decided',
                 route('admin.approvals.index', [], false),
                 'View',
-                details: ['decided_by' => $request->decider?->name],
+                $approved ? 'bi-shield-check' : 'bi-shield-x',
+                // decision: lets the notifications page colour it (green approved, red rejected).
+                details: ['decided_by' => $request->decider?->name, 'decision' => $approved ? 'approved' : 'rejected'],
             ));
         } catch (Throwable $exception) {
             logger()->error('Failed to notify the requester of an approval decision', [

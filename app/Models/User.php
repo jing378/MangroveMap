@@ -7,6 +7,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Auth\MustVerifyEmail as MustVerifyEmailTrait;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -359,12 +360,24 @@ class User extends Authenticatable implements MustVerifyEmail
             && $this->expert_application_status === self::EXPERT_APPLICATION_REJECTED;
     }
 
-    /** Tells every admin that this user's expert application (new or resubmitted) is waiting for review. */
+    /**
+     * Mark this user's unread admin alerts of these types as read. The page that handles them calls it
+     * (Approvals, Feedback, Users), so the bell doesn't keep repeating what that page's badge already shows.
+     */
+    public function markAlertsRead(string ...$types): void
+    {
+        $this->unreadNotifications()
+            ->where('type', AdminAlert::class)
+            ->whereIn('data->type', $types)
+            ->update(['read_at' => now()]);
+    }
+
+    /** Tells the admins (User::workAlertRecipients) that this user's expert application is waiting for review. */
     public function notifyAdminsOfExpertApplication(bool $resubmitted = false): void
     {
         try {
             Notification::send(
-                self::admins()->get(),
+                self::workAlertRecipients(),
                 new AdminAlert(
                     $resubmitted ? 'Expert application resubmitted' : 'New expert account application',
                     $resubmitted
@@ -450,6 +463,20 @@ class User extends Authenticatable implements MustVerifyEmail
     public function scopeSuperAdmins($query)
     {
         return $query->where('role', self::ROLE_SUPER_ADMIN);
+    }
+
+    /**
+     * Who gets the admins' day-to-day alerts (expert applications, feedback): regular admins only, since
+     * super admins' notifications are about running the system (approval requests). While there is no
+     * regular admin, the super admins get them, so nothing goes unseen.
+     *
+     * @return Collection<int, self>
+     */
+    public static function workAlertRecipients()
+    {
+        $admins = self::query()->where('role', self::ROLE_ADMIN)->get();
+
+        return $admins->isNotEmpty() ? $admins : self::superAdmins()->get();
     }
 
     public function isEndUser(): bool

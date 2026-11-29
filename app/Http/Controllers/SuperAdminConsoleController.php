@@ -31,6 +31,8 @@ class SuperAdminConsoleController extends Controller
 
     public function index(SystemHealth $health, ApprovedCoverageStats $coverage)
     {
+        // The console lists the waiting requests, so their bell items count as seen.
+        auth()->user()->markAlertsRead('approval_request');
         $since = now()->subDays(self::TEAM_DAYS);
 
         $pendingQuery = AdminActionRequest::pending();

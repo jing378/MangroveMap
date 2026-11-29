@@ -728,6 +728,8 @@ class AdminController extends Controller
     public function users()
     {
         abort_unless(Auth::user()->isAdmin(), 403);
+        // Expert applications are reviewed here, so their bell items count as seen.
+        Auth::user()->markAlertsRead('expert_application');
 
         $users = User::paginate(20);
         $totalUsers = User::count();
