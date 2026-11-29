@@ -41,7 +41,6 @@
         --bd-e0ebe2: #2c4430;
         --bd-e0ece4: #2a4533;
         --bd-e2e8e4: #323f36;
-        --bd-e2e8f0: #263447;
         --bd-e3ebe5: #2e4133;
         --bd-e3ece3: #2d422d;
         --bd-e8b8b0: #5a3630;
@@ -68,7 +67,6 @@
         --bd-f2cdc6: #4f302b;
         --bd-f3d48a: #625535;
         --bd-f5c2bc: #51302c;
-        --bd-f7d6d6: #482727;
         --bd-f7faf7-rgb: 36, 57, 36;
         --bd-f8a59a: #5b3631;
         --bd-ffffff: #26312b;
@@ -177,7 +175,6 @@
         --bg-fff3cd: #312a13;
         --bg-fff4dc: #2b2310;
         --bg-fff4e0: #292010;
-        --bg-fff5f5: #200c0c;
         --bg-fff7e6: #271f0f;
         --bg-fff7f6: #200e0c;
         --bg-fff8e1: #29230f;
@@ -202,7 +199,6 @@
         --fg-16a34a: #81e0a4;
         --fg-176d46: #a5e9ca;
         --fg-17703f: #a3e8c2;
-        --fg-178a54: #92e4bd;
         --fg-182918: #dcebdc;
         --fg-1a2e1a: #e3ece6;
         --fg-1a3324: #d4e9dc;

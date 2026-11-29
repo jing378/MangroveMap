@@ -144,7 +144,9 @@ if ($currentUser && $currentUser->isAdmin()) {
         gap: 8px;
     }
 
+    /* The whole card opens the notification (stretched link on the title); delete is a small icon button. */
     .notification-card {
+        position: relative;
         background: var(--bg-ffffff, #fff);
         border: 1px solid var(--bd-e0e8e0, #e0e8e0);
         border-radius: 12px;
@@ -153,12 +155,22 @@ if ($currentUser && $currentUser->isAdmin()) {
         display: flex;
         gap: 14px;
         align-items: flex-start;
-        transition: all 0.15s;
+        transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
     }
 
-        .notification-card.unread {
+    .notification-card.unread {
         border-color: var(--bd-cfe9da, #cfe9da);
         background: var(--bg-f8fcfa, #f8fcfa);
+    }
+
+    .notification-card.is-link:hover {
+        border-color: #1e9e62;
+        box-shadow: 0 2px 10px var(--bd-e0e8e0, #e0e8e0);
+    }
+
+    .notification-card.is-link:has(.notification-card-link:focus-visible) {
+        outline: 2px solid #1e9e62;
+        outline-offset: 2px;
     }
 
     /* Unread: a dot before the title (no coloured edge). */
@@ -201,9 +213,22 @@ if ($currentUser && $currentUser->isAdmin()) {
         color: var(--fg-0d4a2d, #0d4a2d);
     }
 
+    .notification-card-link {
+        color: inherit;
+        text-decoration: none;
+        outline: none;
+    }
+
+    .notification-card-link::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 12px;
+    }
+
     .notification-card-message {
         font-size: 13px;
-        color: var(--fg-6a8a6a, #6a8a6a);
+        color: var(--fg-4b5f56, #4b5f56);
         line-height: 1.5;
         margin-bottom: 8px;
     }
@@ -221,7 +246,10 @@ if ($currentUser && $currentUser->isAdmin()) {
         gap: 4px 12px;
     }
 
+    /* Above the card's stretched link, so they still open the mail/phone app. */
     .notification-contact a {
+        position: relative;
+        z-index: 1;
         color: var(--fg-1e7a4c, #1e7a4c);
         text-decoration: none;
         overflow-wrap: anywhere;
@@ -236,131 +264,77 @@ if ($currentUser && $currentUser->isAdmin()) {
     }
 
     .notification-card-meta {
-        font-size: 11px;
-        color: #a8bfa8;
+        font-size: 12px;
+        color: var(--fg-5b6b62, #5b6b62);
     }
 
     .notification-card-actions {
-        display: grid;
-        gap: 10px;
-        margin-top: 14px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
     }
 
     .notification-card-actions form {
         margin: 0;
     }
 
-    .btn-view-delineation {
+    /* "View" / "Review": a label only; the card's link takes the click. */
+    .notification-card-cta {
         display: inline-flex;
         align-items: center;
-        justify-content: center;
         gap: 6px;
-        width: 100%;
-        padding: 10px 14px;
-        border-radius: 10px;
+        padding: 7px 12px;
+        border-radius: 8px;
         border: 1px solid var(--bd-c8e6d4, #c8e6d4);
         background: var(--bg-ffffff, #fff);
         color: var(--fg-1e9e62, #1e9e62);
-        cursor: pointer;
         font-size: 13px;
         font-weight: 700;
-        font-family: inherit;
-        text-decoration: none;
-        transition: all 0.15s;
+        white-space: nowrap;
+        transition: background 0.15s, border-color 0.15s;
     }
 
-    .btn-view-delineation:hover {
+    .notification-card.is-link:hover .notification-card-cta {
         background: var(--bg-edf7f2, #edf7f2);
         border-color: #1e9e62;
-        color: var(--fg-178a54, #178a54);
     }
 
-    .btn-approve,
-    .btn-reject,
-    .btn-mark-read,
-    .btn-delete {
+    .card-icon-btn {
+        position: relative;
+        z-index: 1;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
-        width: 100%;
-        padding: 10px 14px;
-        border-radius: 10px;
-        /* Each button sets its own border colour below; transparent keeps all buttons the same height. */
-        border: 1px solid transparent;
-        cursor: pointer;
-        font-size: 13px;
-        font-weight: 700;
-        font-family: inherit;
-        white-space: nowrap;
-        transition: all 0.15s;
-    }
-
-    .btn-approve {
-        background: #1e9e62;
-        color: #fff;
-        border-color: #1e9e62;
-    }
-
-    .btn-approve:hover {
-        background: #178a54;
-        border-color: #178a54;
-    }
-
-    .btn-mark-read {
-        background: var(--bg-ffffff, #fff);
-        color: var(--fg-1e9e62, #1e9e62);
-        border-color: var(--bd-c8e6d4, #c8e6d4);
-    }
-
-    .btn-mark-read:hover {
-        background: #1e9e62;
-        color: #fff;
-        border-color: #1e9e62;
-    }
-
-    /* Red outline is visible at rest, not only on hover. */
-    .btn-reject,
-    .btn-delete {
-        background: var(--bg-ffffff, #fff);
-        color: var(--fg-d04030, #d04030);
-        border-color: var(--bd-e8b8b0, #e8b8b0);
-    }
-
-    .btn-reject:hover,
-    .btn-delete:hover {
-        background: var(--bg-fef2f2, #fef2f2);
-        border-color: #d04030;
-    }
-
-    .notification-reject-form {
-        display: none;
-        background: var(--bg-fff5f5, #fff5f5);
-        padding: 12px;
-        border: 1px solid var(--bd-f7d6d6, #f7d6d6);
-        border-radius: 10px;
-    }
-
-    .notification-reject-form.open {
-        display: block;
-    }
-
-    .notification-reject-form textarea {
-        width: 100%;
-        min-height: 80px;
-        margin-bottom: 10px;
-        padding: 10px;
-        border: 1px solid var(--bd-e2e8f0, #e2e8f0);
+        width: 34px;
+        height: 34px;
+        padding: 0;
         border-radius: 8px;
-        resize: vertical;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--fg-5b6b62, #5b6b62);
+        font-size: 15px;
+        cursor: pointer;
         font-family: inherit;
-        font-size: 13px;
+        transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    .card-icon-btn.is-read:hover {
+        background: var(--bg-edf7f2, #edf7f2);
+        border-color: var(--bd-c8e6d4, #c8e6d4);
+        color: var(--fg-1e9e62, #1e9e62);
+    }
+
+    .card-icon-btn.is-delete:hover {
+        background: var(--bg-fef2f2, #fef2f2);
+        border-color: var(--bd-e8b8b0, #e8b8b0);
+        color: var(--fg-d04030, #d04030);
     }
 
     .empty-state {
         text-align: center;
         padding: 48px 24px;
-        color: #a8bfa8;
+        color: var(--fg-5b6b62, #5b6b62);
     }
 
     .empty-state i {
@@ -374,7 +348,6 @@ if ($currentUser && $currentUser->isAdmin()) {
         margin-top: 24px;
     }
 
-    /* Phones: the buttons go under the message, side by side, so the text gets the card's full width. */
     @media (max-width: 640px) {
         .notifications-description {
             margin-top: 12px;
@@ -414,7 +387,6 @@ if ($currentUser && $currentUser->isAdmin()) {
         }
 
         .notification-card {
-            flex-wrap: wrap;
             gap: 12px;
             padding: 14px;
         }
@@ -425,25 +397,13 @@ if ($currentUser && $currentUser->isAdmin()) {
             font-size: 16px;
         }
 
-        .notification-card-body {
-            flex: 1 1 calc(100% - 48px);
+        /* The whole card is the link, so phones keep only the icon buttons. */
+        .notification-card-cta {
+            display: none;
         }
 
         .notification-card-actions {
-            display: flex;
-            flex: 1 1 100%;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-top: 0;
-        }
-
-        .notification-card-actions > * {
-            flex: 1 1 0;
-            min-width: 120px;
-        }
-
-        .notification-card-actions > .notification-reject-form {
-            flex-basis: 100%;
+            margin: -6px -6px 0 0;
         }
     }
 </style>
@@ -474,9 +434,11 @@ if ($currentUser && $currentUser->isAdmin()) {
                 @endif
             </div>
         </div>
-        <p class="notifications-description">{{ $currentUser?->isAdmin()
+        <p class="notifications-description">{{ $currentUser?->isSuperAdmin()
+            ? 'Requests from administrators that need your approval. New ones are highlighted until you read them.'
+            : ($currentUser?->isAdmin()
             ? 'Updates that need your attention in MangroveMap. New ones are highlighted until you read them.'
-            : 'Updates about your delineations, expert reviews and drone uploads. New ones are highlighted until you read them.' }}</p>
+            : 'Updates about your delineations, expert reviews and drone uploads. New ones are highlighted until you read them.') }}</p>
     </div>
 
     @include('partials.device-push')
@@ -509,6 +471,8 @@ if ($currentUser && $currentUser->isAdmin()) {
         'expert_application' => '#c07818',
         'expert_application_approved' => '#10b981',
         'expert_application_rejected' => '#ef4444',
+        'approval_request' => '#c07818',
+        'feedback' => '#3b82f6',
         ];
         $delineationId = $notification->data['delineation_id'] ?? null;
         $viewUrl = $notification->data['url'] ?? $notification->data['actionUrl'] ?? null;
@@ -520,13 +484,23 @@ if ($currentUser && $currentUser->isAdmin()) {
         $viewUrl = \App\Models\Delineation::delineateUrlForId($delineationId, Auth::user());
         }
         $iconColor = $colorMap[$type] ?? '#1e9e62';
+        // A decision on an admin's request: red when it was rejected (older ones have no decision stored).
+        if ($type === 'approval_decided' && ($notification->data['decision'] ?? null) === 'rejected') {
+        $iconColor = '#ef4444';
+        }
         @endphp
-        <div class="notification-card {{ !$notification->read_at ? 'unread' : '' }}" data-notification-id="{{ $notification->id }}">
+        <div class="notification-card {{ !$notification->read_at ? 'unread' : '' }} {{ $viewUrl ? 'is-link' : '' }}" data-notification-id="{{ $notification->id }}">
             <div class="notification-card-icon">
                 <i class="bi {{ $icon }}" style="color: {{ $iconColor }}"></i>
             </div>
             <div class="notification-card-body">
-                <h3 class="notification-card-title">{{ $notification->data['title'] ?? 'Notification' }}</h3>
+                <h3 class="notification-card-title">
+                    @if($viewUrl)
+                    <a href="{{ $viewUrl }}" class="notification-card-link" @if(!$notification->read_at) data-mark-read-url="{{ route('notifications.mark-as-read', $notification->id) }}" @endif>{{ $notification->data['title'] ?? 'Notification' }}</a>
+                    @else
+                    {{ $notification->data['title'] ?? 'Notification' }}
+                    @endif
+                </h3>
                 <p class="notification-card-message">{{ $notification->data['message'] ?? '' }}</p>
                 @if(!empty($notification->data['delineation_name']))
                 <p class="notification-card-detail"><strong>Delineation:</strong> {{ $notification->data['delineation_name'] }}</p>
@@ -549,6 +523,9 @@ if ($currentUser && $currentUser->isAdmin()) {
                 @if(!empty($notification->data['applicant_name']))
                 <p class="notification-card-detail"><strong>Applicant:</strong> {{ $notification->data['applicant_name'] }}</p>
                 @endif
+                @if(!empty($notification->data['decided_by']))
+                <p class="notification-card-detail"><strong>Decided by:</strong> {{ $notification->data['decided_by'] }}</p>
+                @endif
                 @if(!empty($notification->data['organization']))
                 <p class="notification-card-detail"><strong>Organization:</strong> {{ $notification->data['organization'] }}</p>
                 @endif
@@ -557,23 +534,34 @@ if ($currentUser && $currentUser->isAdmin()) {
             <div class="notification-card-actions">
                 @if($viewUrl)
                 {{-- One-word labels, like the delineation cards: expert applications are reviewed, everything else is viewed. --}}
-                <a href="{{ $viewUrl }}" class="btn-view-delineation" @if(!$notification->read_at) data-mark-read-url="{{ route('notifications.mark-as-read', $notification->id) }}" @endif>
+                <span class="notification-card-cta" aria-hidden="true">
                     @if($delineationId)
                     <i class="bi bi-pencil-square"></i> View
                     @elseif($type === 'expert_application')
                     <i class="bi bi-person-check"></i> Review
+                    @elseif($type === 'approval_request')
+                    <i class="bi bi-shield-check"></i> Review
                     @elseif($type === 'expert_application_rejected')
                     <i class="bi bi-arrow-repeat"></i> Reapply
                     @else
                     <i class="bi bi-box-arrow-up-right"></i> View
                     @endif
-                </a>
+                </span>
+                @elseif(!$notification->read_at)
+                {{-- Nothing to open, so it gets its own way to be marked read. --}}
+                <form action="{{ route('notifications.mark-as-read', $notification->id) }}" method="POST" data-ajax-mark-read>
+                    @csrf
+                    @method('PUT')
+                    <button type="submit" class="card-icon-btn is-read" title="Mark as read" aria-label="Mark as read">
+                        <i class="bi bi-check2"></i>
+                    </button>
+                </form>
                 @endif
                 <form action="{{ route('notifications.destroy', $notification->id) }}" method="POST" data-delete-form>
                     @csrf
                     @method('DELETE')
-                    <button type="submit" class="btn-delete">
-                        <i class="bi bi-trash"></i> Delete
+                    <button type="submit" class="card-icon-btn is-delete" title="Delete notification" aria-label="Delete notification">
+                        <i class="bi bi-trash"></i>
                     </button>
                 </form>
             </div>
@@ -701,7 +689,7 @@ if ($currentUser && $currentUser->isAdmin()) {
             });
         });
 
-        document.querySelectorAll('.btn-view-delineation[data-mark-read-url]').forEach(link => {
+        document.querySelectorAll('.notification-card-link[data-mark-read-url]').forEach(link => {
             link.addEventListener('click', async function(e) {
                 if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
                     return;
@@ -788,49 +776,6 @@ if ($currentUser && $currentUser->isAdmin()) {
             });
         }
 
-        // AJAX handler for approve button
-        document.querySelectorAll('[data-approve-form]').forEach(form => {
-            form.addEventListener('submit', async function(e) {
-                e.preventDefault();
-                await ajaxAction(form, {
-                    confirm: { title: 'Approve this delineation?', message: 'It is published on the map and the resident is notified.', confirmLabel: 'Approve' },
-                    busyLabel: 'Approving...',
-                    lock: cardButtons(form),
-                    successMessage: 'Delineation approved successfully',
-                }, (data) => {
-                    const card = form.closest('[data-notification-id]');
-                    card?.remove();
-                    updateUnreadUi(data.unreadCount ?? 0);
-                });
-            });
-        });
-
-        // AJAX handler for reject form submission
-        document.querySelectorAll('[data-reject-form]').forEach(form => {
-            form.addEventListener('submit', async function(e) {
-                e.preventDefault();
-                const textarea = form.querySelector('textarea[name="rejection_notes"]');
-                const notes = textarea?.value?.trim() || '';
-
-                if (notes.length < 10) {
-                    window.AppActions.notify('Please enter at least 10 characters for rejection notes.', 'error');
-                    textarea?.focus();
-                    return;
-                }
-
-                await ajaxAction(form, {
-                    confirm: { title: 'Reject this delineation?', message: 'The resident is notified with your notes and can revise it.', confirmLabel: 'Reject', tone: 'danger' },
-                    busyLabel: 'Rejecting...',
-                    lock: [...cardButtons(form), textarea],
-                    successMessage: 'Delineation rejected successfully',
-                }, (data) => {
-                    const card = form.closest('[data-notification-id]');
-                    card?.remove();
-                    updateUnreadUi(data.unreadCount ?? 0);
-                });
-            });
-        });
-
         // AJAX handler for delete button
         document.querySelectorAll('[data-delete-form]').forEach(form => {
             form.addEventListener('submit', async function(e) {
@@ -852,17 +797,6 @@ if ($currentUser && $currentUser->isAdmin()) {
         @if (session('success'))
         window.AppActions?.notify(@json(session('success')));
         @endif
-
-        document.querySelectorAll('[data-reject-toggle]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const id = btn.getAttribute('data-reject-toggle');
-                const form = document.getElementById('notification-reject-form-' + id);
-                form?.classList.toggle('open');
-                if (form?.classList.contains('open')) {
-                    form.querySelector('textarea')?.focus();
-                }
-            });
-        });
     })();
 </script>
 @endsection
