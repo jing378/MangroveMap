@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Analysis;
 use App\Models\Delineation;
 use App\Models\DelineationAnnualObservation;
 use App\Models\DroneImageryLayer;
@@ -466,16 +465,6 @@ class EndUserController extends Controller
     {
         $user = Auth::user();
 
-        $userAnalyses = Analysis::where('user_id', $user->id)
-            ->latest()
-            ->get();
-
-        $totalAnalyses = $userAnalyses->count();
-        $completedAnalyses = $userAnalyses->where('status', 'completed')->count();
-        $pendingAnalyses = $userAnalyses->where('status', 'pending')->count();
-        $failedAnalyses = $userAnalyses->where('status', 'failed')->count();
-        $recentAnalyses = $userAnalyses->take(5);
-
         // The AI runs on drone uploads: count the user's uploads and those it has mapped.
         $droneStatusCounts = DroneImageryLayer::where('user_id', $user->id)
             ->selectRaw('segmentation_status, count(*) as total')
@@ -523,11 +512,6 @@ class EndUserController extends Controller
 
         return [
             'user' => $user,
-            'totalAnalyses' => $totalAnalyses,
-            'completedAnalyses' => $completedAnalyses,
-            'pendingAnalyses' => $pendingAnalyses,
-            'failedAnalyses' => $failedAnalyses,
-            'recentAnalyses' => $recentAnalyses,
             'droneUploadCount' => $droneUploadCount,
             'droneAiMappedCount' => $droneAiMappedCount,
             'totalCoverage' => $totalCoverage,

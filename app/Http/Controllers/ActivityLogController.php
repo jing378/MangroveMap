@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Analysis;
 use App\Models\Delineation;
 use App\Models\DroneImageryLayer;
 use App\Models\User;
@@ -122,19 +121,6 @@ class ActivityLogController extends Controller
                         : ($subject->is_rejected ? 'Rejected' : 'Pending review'),
                     'Reviewed' => ($subject->approved_at ?? $subject->rejected_at)?->format('M j, Y g:i A'),
                     'Rejection notes' => $subject->rejection_notes,
-                    'Created' => $subject->created_at?->format('M j, Y g:i A'),
-                ],
-            ],
-            $subject instanceof Analysis => [
-                'type' => 'Analysis',
-                'exists' => true,
-                'rows' => [
-                    'Type' => ucwords(str_replace('_', ' ', (string) $subject->analysis_type)),
-                    'Status' => ucfirst((string) $subject->status),
-                    'Result' => $subject->species_detected,
-                    'Confidence' => $subject->classification_confidence !== null
-                        ? round($subject->classification_confidence * ($subject->classification_confidence <= 1 ? 100 : 1), 1).'%'
-                        : null,
                     'Created' => $subject->created_at?->format('M j, Y g:i A'),
                 ],
             ],

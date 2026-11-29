@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Analysis;
 use App\Models\Delineation;
 use App\Models\User;
 use App\Models\UserActivity;
@@ -13,13 +12,6 @@ class UserActivitySeeder extends Seeder
     public function run(): void
     {
         UserActivity::query()->delete();
-
-        foreach (Analysis::with('user')->get() as $analysis) {
-            if (!$analysis->user_id) {
-                continue;
-            }
-            UserActivity::recordAnalysis($analysis, $analysis->created_at);
-        }
 
         foreach (Delineation::with(['user', 'approvedBy', 'rejectedBy'])->get() as $delineation) {
             if (!$delineation->user_id) {

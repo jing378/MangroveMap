@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Delineation;
 use App\Models\DelineationAnnualObservation;
-use App\Models\Genus;
 use App\Services\ApprovedCoverageStats;
 use App\Services\SatelliteMangroveGrid;
 use App\Support\ExtentOverlap;
@@ -44,24 +43,11 @@ class DelineationAnnualObservationController extends Controller
             ];
         })->values();
         $latest = $observations->last();
-        $genusIds = collect($latest?->genus_distribution ?? [])->keys();
-        $genera = Genus::whereIn('id', $genusIds)->pluck('common_name', 'id');
-
-        // Older records carry a percentage breakdown; newer ones only list the genera present.
-        $genusDistribution = collect($latest?->genus_distribution ?? [])
-            ->map(function ($share, $genusId) use ($genera) {
-                return [
-                    'label' => $genera[$genusId] ?? null,
-                    'share' => (float) $share,
-                ];
-            })
-            ->filter(fn ($item) => $item['label'] !== null && $item['share'] > 0)
-            ->values();
-
         return response()->json([
             'coverage' => $coverage,
             'genusYear' => $latest?->year,
-            'genusDistribution' => $genusDistribution,
+            // The old percentage breakdown was keyed to the dropped `genera` table; observations list genera_present.
+            'genusDistribution' => [],
             'generaPresent' => $latest?->genera_present ?? [],
             'previousData' => $this->previousData($delineation, $grid),
             // MangroveMap's own figure for the area, continuing the previous data on the same timeline: from

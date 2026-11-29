@@ -89,42 +89,6 @@ class UserActivity extends Model
         };
     }
 
-    public static function statusForAnalysis(string $status): string
-    {
-        return match ($status) {
-            'completed' => 'success',
-            'pending', 'processing' => 'pending',
-            'failed' => 'rejected',
-            default => 'secondary',
-        };
-    }
-
-    public static function labelForAnalysis(Analysis $analysis): string
-    {
-        $type = ucwords(str_replace('_', ' ', $analysis->analysis_type));
-
-        return match ($analysis->analysis_type) {
-            'classification' => $analysis->species_detected
-                ? "Segmentation — {$analysis->species_detected}"
-                : 'Ran mangrove segmentation',
-            'change_detection' => 'Ran change detection',
-            'damage_assessment' => 'Ran damage assessment',
-            default => "Ran {$type}",
-        };
-    }
-
-    public static function recordAnalysis(Analysis $analysis, ?\DateTimeInterface $createdAt = null): self
-    {
-        return static::record(
-            $analysis->user_id,
-            static::labelForAnalysis($analysis),
-            'Classification',
-            static::statusForAnalysis($analysis->status),
-            $analysis,
-            $createdAt ?? $analysis->created_at,
-        );
-    }
-
     public static function recordDelineationSubmitted(Delineation $delineation): self
     {
         return static::record(

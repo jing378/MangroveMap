@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class AIModel extends Model
 {
@@ -138,10 +137,5 @@ class AIModel extends Model
     public function accuracyPercent(): ?float
     {
         return $this->accuracy === null ? null : round($this->accuracy * 100, 1);
-    }
-
-    public function analyses(): HasMany
-    {
-        return $this->hasMany(Analysis::class);
     }
 }

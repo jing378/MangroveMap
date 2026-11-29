@@ -149,8 +149,16 @@ class BoundaryResolver
                 .'ORDER BY contains_point DESC, boundary.adm4_pcode ASC LIMIT 1';
         } else {
             $measure = $type === 'line' ? 'ST_Length' : 'ST_Area';
-            $intersectionMeasure = "{$measure}(ST_Intersection({$projectedBoundary}, input_shape.projected_geom))";
             $inputMeasure = "{$measure}(input_shape.projected_geom)";
+            if ($type === 'line') {
+                $intersectionMeasure = "ST_Length(ST_Intersection({$projectedBoundary}, input_shape.projected_geom))";
+            } else {
+                // An area that only touches a barangay along its border intersects it in a LINESTRING (or a
+                // collection of polygons and lines), which MySQL's ST_Area rejects. The area minus the barangay is
+                // always polygonal or empty, so measure the overlap as what the barangay takes away from it.
+                $outside = "ST_Difference(input_shape.projected_geom, {$projectedBoundary})";
+                $intersectionMeasure = "({$inputMeasure} - (CASE WHEN ST_IsEmpty({$outside}) THEN 0 ELSE ST_Area({$outside}) END))";
+            }
             $inputMeasureResult = DB::selectOne(
                 "SELECT {$inputMeasure} AS measure FROM (SELECT {$projectedFeature} AS projected_geom) AS input_shape",
                 [$geoJson],
@@ -165,7 +173,7 @@ class BoundaryResolver
                 ."FROM admin_boundaries AS boundary {$inputShape} "
                 .'WHERE MBRIntersects(boundary.geom, input_shape.geom) '
                 ."AND ST_Intersects({$projectedBoundary}, input_shape.projected_geom) "
-                ."AND {$intersectionMeasure} > 0 "
+                ."AND {$intersectionMeasure} > ".($type === 'line' ? '0' : '0.01').' ' // m²: ignore subtraction rounding
                 .'ORDER BY overlap_measure DESC, boundary.adm4_pcode ASC';
         }
 

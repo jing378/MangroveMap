@@ -38,7 +38,6 @@ const EXCLUDE = [
     'partials/theme.blade.php',
     'partials/theme-palette.blade.php',
     'partials/theme-toggle.blade.php',
-    'users/end-user.blade.php', // unused legacy page
 ];
 
 // Hand-tuned dark values ("role-hex" → hex). Everything else is computed by darkColor().
