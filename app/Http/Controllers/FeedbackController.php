@@ -52,7 +52,7 @@ class FeedbackController extends Controller
             'status' => 'new',
         ]);
 
-        UserActivity::record($user, 'Sent feedback: ' . $feedback->typeLabel(), 'Feedback', 'success', $feedback);
+        UserActivity::record($user, 'Sent feedback: '.$feedback->typeLabel(), 'Feedback', 'success', $feedback);
         $this->notifyAdmins($feedback, $user);
 
         return response()->json(['message' => 'Thank you! Your feedback was sent.'], 201);
@@ -70,7 +70,7 @@ class FeedbackController extends Controller
         $feedback = Feedback::query()
             ->with('user:id,name,email,role')
             ->when($filters['search'] ?? null, function (Builder $query, string $search) {
-                $like = '%' . addcslashes($search, '%_\\') . '%';
+                $like = '%'.addcslashes($search, '%_\\').'%';
                 $query->where(fn (Builder $query) => $query
                     ->where('message', 'like', $like)
                     ->orWhereHas('user', fn (Builder $user) => $user
@@ -103,7 +103,7 @@ class FeedbackController extends Controller
 
         $feedback->update(['status' => $validated['status']]);
 
-        return back()->with('success', 'Feedback marked as ' . strtolower($feedback->statusLabel()) . '.');
+        return back()->with('success', 'Feedback marked as '.strtolower($feedback->statusLabel()).'.');
     }
 
     public function destroy(Feedback $feedback): RedirectResponse
@@ -139,9 +139,9 @@ class FeedbackController extends Controller
             return null;
         }
 
-        $path = '/' . ltrim($parts['path'] ?? '', '/');
+        $path = '/'.ltrim($parts['path'] ?? '', '/');
         if (! empty($parts['query'])) {
-            $path .= '?' . $parts['query'];
+            $path .= '?'.$parts['query'];
         }
 
         return Str::limit($path, 2000, '');
@@ -151,15 +151,15 @@ class FeedbackController extends Controller
     {
         try {
             Notification::send(
-                User::where('role', 'admin')->get(),
+                User::admins()->get(),
                 new AdminAlert(
-                    'New feedback: ' . $feedback->typeLabel(),
+                    'New feedback: '.$feedback->typeLabel(),
                     Str::limit($feedback->message, 160),
                     'feedback',
                     route('admin.feedback.index'),
                     'View feedback',
                     details: [
-                        'submitted_by' => $sender->name . ' (' . $sender->roleLabel() . ')',
+                        'submitted_by' => $sender->name.' ('.$sender->roleLabel().')',
                         'page' => $feedback->page_url,
                     ],
                 ),

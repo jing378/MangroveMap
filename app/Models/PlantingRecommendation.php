@@ -14,16 +14,6 @@ class PlantingRecommendation extends Model
         'not_suitable' => 'Not suitable',
     ];
 
-    public const RECOMMENDED_GENERA = [
-        'Rhizophora',
-        'Avicennia',
-        'Sonneratia',
-        'Bruguiera',
-        'Ceriops',
-        'Xylocarpus',
-        'Nypa',
-    ];
-
     protected $fillable = [
         'user_id',
         'delineation_id',
@@ -60,9 +50,9 @@ class PlantingRecommendation extends Model
             return $query;
         }
 
-        return $query->where(fn($q) => $q
+        return $query->where(fn ($q) => $q
             ->whereNull('delineation_id')
-            ->orWhereHas('delineation', fn($d) => $d->approved()));
+            ->orWhereHas('delineation', fn ($d) => $d->approved()));
     }
 
     /** @return array<string, mixed> */

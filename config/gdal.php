@@ -13,7 +13,8 @@ return [
     'tile_processes' => (int) env('GDAL_TILE_PROCESSES', 2),
     // Longest side (px) of the PNG preview shown in the drone imagery review editor.
     'preview_max_dimension' => (int) env('GDAL_PREVIEW_MAX_DIMENSION', 2048),
-    // Files per drone imagery batch. PHP's max_file_uploads (php.ini) must be at least this high.
+    // GeoTIFFs per drone imagery batch. The Drone Upload page sends files in chunks, so PHP's max_file_uploads
+    // (php.ini) only caps the older one-request upload (DroneImageryController::store).
     'max_upload_files' => (int) env('DRONE_MAX_UPLOAD_FILES', 100),
     // Drone photos (JPG/PNG, see DronePhotoGeoreferencer) per upload: a flight has hundreds of small ones.
     // They only go through the chunked upload, so PHP's max_file_uploads does not apply.

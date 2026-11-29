@@ -133,6 +133,12 @@
             color: var(--fg-6b8a78, #6b8a78);
         }
 
+        .drone-drop .drone-drop-note {
+            max-width: 46ch;
+            font-size: 11.5px;
+            line-height: 1.45;
+        }
+
         .drone-drop input {
             position: absolute;
             width: 1px;
@@ -600,6 +606,7 @@
                         <strong>Drop GeoTIFF files or drone photos here or click to add</strong>
                         <span>.tif / .tiff 8-bit RGB orthomosaic (up to {{ $page['max_files'] }} files) or .jpg / .png drone
                             photos with GPS (up to {{ $page['max_photos'] }}) · {{ \Illuminate\Support\Number::fileSize($page['max_file_bytes']) }} each</span>
+                        <span class="drone-drop-note">Photos without GPS: add their location file with the same name, .jgw (JPG), .pgw (PNG) or .wld, plus .prj or .aux.xml if you have one</span>
                         <input id="droneUploadFiles" name="files[]" type="file"
                             accept=".tif,.tiff,image/tiff,.jpg,.jpeg,.png,image/jpeg,image/png,.jgw,.jpgw,.pgw,.pngw,.wld,.prj,.xml" multiple required>
                     </label>

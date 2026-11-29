@@ -29,7 +29,7 @@ class AdminDeleteModelTest extends TestCase
     public function test_admin_deletes_a_model_and_its_uploaded_file(): void
     {
         Storage::fake('local');
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = User::factory()->create(['role' => 'super_admin']);
         $model = $this->uploadedModel();
 
         $this->actingAs($admin)->get(route('admin.models'))
@@ -51,7 +51,7 @@ class AdminDeleteModelTest extends TestCase
         Storage::fake('local');
         $model = $this->uploadedModel(['is_active' => true, 'model_type' => 'classification', 'name' => 'YOLO v3']);
 
-        $this->actingAs(User::factory()->create(['role' => 'admin']))
+        $this->actingAs(User::factory()->create(['role' => 'super_admin']))
             ->delete(route('admin.models.destroy', $model))
             ->assertSessionHas('success', 'YOLO v3 was deleted. New AI runs use the default genus model file until you activate another one.');
 
@@ -68,7 +68,7 @@ class AdminDeleteModelTest extends TestCase
             'status' => 'completed', 'model_path' => $outside, 'is_active' => false,
         ]);
 
-        $this->actingAs(User::factory()->create(['role' => 'admin']))
+        $this->actingAs(User::factory()->create(['role' => 'super_admin']))
             ->delete(route('admin.models.destroy', $model))
             ->assertSessionHas('success');
 
@@ -80,7 +80,7 @@ class AdminDeleteModelTest extends TestCase
     public function test_admin_deactivates_the_active_model_and_can_activate_it_again(): void
     {
         Storage::fake('local');
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = User::factory()->create(['role' => 'super_admin']);
         $model = $this->uploadedModel(['is_active' => true]);
 
         $this->actingAs($admin)->get(route('admin.models'))

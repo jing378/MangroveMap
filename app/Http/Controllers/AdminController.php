@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Models\AdminActionRequest;
 use App\Models\AdminReminder;
 use App\Models\AIModel;
 use App\Models\Delineation;
@@ -13,6 +14,7 @@ use App\Models\TileSource;
 use App\Models\User;
 use App\Models\UserActivity;
 use App\Notifications\ExpertApplicationReviewed;
+use App\Services\AdminActions;
 use App\Services\ApprovedCoverageStats;
 use App\Services\MangroveComparison;
 use App\Services\MangroveSegmentationService;
@@ -44,7 +46,12 @@ class AdminController extends Controller
 
     public function dashboard(ApprovedCoverageStats $coverage, MangroveComparison $comparison)
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
+
+        // Super admins run the system: their home is the console (super-admin.console).
+        if (Auth::user()->isSuperAdmin()) {
+            return redirect()->route('super-admin.console');
+        }
 
         $totalUsers = User::count();
         $newUsersThisMonth = User::where('created_at', '>=', now()->subMonth())->count();
@@ -265,7 +272,7 @@ class AdminController extends Controller
 
     public function models()
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
         $models = AIModel::orderByDesc('created_at')->get()->map(function (AIModel $model) {
             $artifactPath = $this->resolveModelArtifactPath($model->model_path);
@@ -309,6 +316,9 @@ class AdminController extends Controller
 
         return view('admin.model-training', [
             'models' => $models,
+            // Activations, deactivations and deletions waiting for a super admin, per model.
+            'modelRequests' => AdminActionRequest::pendingByTarget('ai_model', $models->modelKeys()),
+            'needsApproval' => ! Auth::user()->isSuperAdmin(),
             'availableModelCount' => $availableModelCount,
             'modelsWithAccuracy' => $modelsWithAccuracy,
             'inferenceReady' => $runtimeModelPath !== null || $usesRoboflow,
@@ -348,17 +358,7 @@ class AdminController extends Controller
 
     private function resolveModelArtifactPath(?string $path): ?string
     {
-        if (! is_string($path) || $path === '') {
-            return null;
-        }
-
-        if (is_file($path)) {
-            return $path;
-        }
-
-        $privatePath = Storage::disk('local')->path($path);
-
-        return is_file($privatePath) ? $privatePath : null;
+        return AdminActions::modelArtifactPath($path);
     }
 
     public function uploadModel(Request $request, MangroveSegmentationService $segmentation): RedirectResponse
@@ -413,14 +413,21 @@ class AdminController extends Controller
             }
         }
 
-        try {
-            DB::transaction(function () use ($validated, $relativePath, $description, $performance, $trainingDate): void {
-                AIModel::query()
-                    ->where('model_type', $validated['model_type'])
-                    ->where('is_active', true)
-                    ->update(['is_active' => false]);
+        // A super admin's upload goes live at once; a regular admin's is stored inactive and its activation
+        // waits for a super admin (AdminActions), like activating any other model.
+        $activateNow = Auth::user()->isSuperAdmin();
+        $model = null;
 
-                AIModel::create($performance + [
+        try {
+            DB::transaction(function () use ($validated, $relativePath, $description, $performance, $trainingDate, $activateNow, &$model): void {
+                if ($activateNow) {
+                    AIModel::query()
+                        ->where('model_type', $validated['model_type'])
+                        ->where('is_active', true)
+                        ->update(['is_active' => false]);
+                }
+
+                $model = AIModel::create($performance + [
                     'name' => $validated['name'],
                     'model_type' => $validated['model_type'],
                     'version' => $validated['version'],
@@ -428,12 +435,21 @@ class AdminController extends Controller
                     'status' => 'completed',
                     'description' => $description,
                     'model_path' => Storage::disk('local')->path($relativePath),
-                    'is_active' => true,
+                    'is_active' => $activateNow,
                 ]);
             });
         } catch (Throwable $exception) {
             Storage::disk('local')->delete($relativePath);
             throw $exception;
+        }
+
+        UserActivity::record(Auth::user(), 'Uploaded AI model: '.$model->name, 'AI Models', 'success', $model);
+
+        if (! $activateNow) {
+            $request = app(AdminActions::class)->submit(Auth::user(), AdminActions::ACTIVATE_MODEL, $model);
+
+            return redirect()->route('admin.models')->with(self::flashKey($request),
+                'Model uploaded and validated. '.$request['message']);
         }
 
         return redirect()->route('admin.models')->with('success', $isGenusModel
@@ -444,7 +460,7 @@ class AdminController extends Controller
     /** Add or correct a model's performance figures from training (accuracy, metric, dataset size). */
     public function updateModelMetrics(Request $request, AIModel $model): RedirectResponse
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
         // Errors go to their own bag so the page can reopen this model's edit dialog with them.
         $validator = Validator::make(
@@ -468,7 +484,7 @@ class AdminController extends Controller
     /** Fill a YOLO genus model's figures from the validation results saved inside its checkpoint. */
     public function readModelMetricsFromCheckpoint(AIModel $model, MangroveSegmentationService $segmentation): RedirectResponse
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
         $path = $this->resolveModelArtifactPath($model->model_path);
         if ($model->model_type !== 'classification' || $path === null || strtolower(pathinfo($path, PATHINFO_EXTENSION)) !== 'pt') {
@@ -494,86 +510,46 @@ class AdminController extends Controller
     }
 
     /** Make an earlier uploaded model the active one for its type again (no re-upload needed). */
-    public function activateModel(AIModel $model): RedirectResponse
+    public function activateModel(AIModel $model, AdminActions $actions): RedirectResponse
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
-        $path = $this->resolveModelArtifactPath($model->model_path);
-
-        if ($path === null || ! in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), AIModel::runnableExtensions($model->model_type), true)) {
-            return redirect()->route('admin.models')->with('error', 'This model cannot be activated: its file is missing or is not a supported checkpoint.');
-        }
-
-        if ($model->is_active) {
-            return redirect()->route('admin.models')->with('success', $model->name.' is already the active model.');
-        }
-
-        DB::transaction(function () use ($model): void {
-            AIModel::query()
-                ->where('model_type', $model->model_type)
-                ->where('is_active', true)
-                ->update(['is_active' => false]);
-            $model->forceFill(['is_active' => true])->save();
-        });
-
-        UserActivity::record(Auth::user(), 'Activated AI model: '.$model->name, 'AI Models', 'success', $model);
-
-        return redirect()->route('admin.models')->with('success', $model->name.' is now the active '
-            .($model->model_type === 'classification' ? 'genus suggestion' : 'segmentation').' model.');
+        return $this->backToModels($actions->submit(Auth::user(), AdminActions::ACTIVATE_MODEL, $model));
     }
 
     /**
      * Stop using a model for new AI runs without deleting it. With no active model of its type, the pipeline
      * uses the default file in ml/models (MangroveSegmentationService); it can be activated again any time.
      */
-    public function deactivateModel(AIModel $model): RedirectResponse
+    public function deactivateModel(AIModel $model, AdminActions $actions): RedirectResponse
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
-        if (! $model->is_active) {
-            return redirect()->route('admin.models')->with('success', $model->name.' is not active.');
-        }
-
-        $model->forceFill(['is_active' => false])->save();
-        UserActivity::record(Auth::user(), 'Deactivated AI model: '.$model->name, 'AI Models', 'success', $model);
-
-        $kind = $model->model_type === 'classification' ? 'genus' : 'segmentation';
-
-        return redirect()->route('admin.models')->with('success', $model->name.' is no longer active. New AI runs use the default '
-            .$kind.' model file until you activate a model.');
+        return $this->backToModels($actions->submit(Auth::user(), AdminActions::DEACTIVATE_MODEL, $model));
     }
 
-    /**
-     * Remove a model from the registry and its uploaded checkpoint. Only files in the upload folder
-     * (storage models/) are deleted; a record pointing anywhere else (e.g. the default files in ml/models)
-     * loses only its registry entry. Deleting the active model leaves the pipeline on the default model
-     * file until another one is activated (see aiModelStatus / MangroveSegmentationService).
-     */
-    public function destroyModel(AIModel $model): RedirectResponse
+    /** Remove a model from the registry and its uploaded checkpoint (see AdminActions::deleteModel). */
+    public function destroyModel(AIModel $model, AdminActions $actions): RedirectResponse
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
-        $name = $model->name;
-        $wasActive = (bool) $model->is_active;
-        $file = $this->resolveModelArtifactPath($model->model_path);
-        $uploadsDir = realpath(Storage::disk('local')->path('models'));
-        $realFile = $file !== null ? realpath($file) : false;
-        $isUpload = $realFile !== false && $uploadsDir !== false
-            && str_starts_with(strtolower($realFile), strtolower($uploadsDir.DIRECTORY_SEPARATOR));
+        return $this->backToModels($actions->submit(Auth::user(), AdminActions::DELETE_MODEL, $model));
+    }
 
-        // A running AI job may hold the file open (Windows refuses to delete it then): keep the record and say so.
-        if ($isUpload && ! @unlink($realFile)) {
-            return redirect()->route('admin.models')->with('error',
-                'The file of '.$name.' could not be deleted, probably because an AI job is using it. Try again when it finishes.');
-        }
+    /** A regular admin's model change waits for a super admin: shown as a notice, not a success. */
+    private function backToModels(array $result): RedirectResponse
+    {
+        return redirect()->route('admin.models')->with(self::flashKey($result), $result['message']);
+    }
 
-        UserActivity::record(Auth::user(), 'Deleted AI model: '.$name, 'AI Models', 'success', $model);
-        $model->delete();
-
-        $kind = $model->model_type === 'classification' ? 'genus' : 'segmentation';
-
-        return redirect()->route('admin.models')->with('success', $name.' was deleted'
-            .($wasActive ? '. New AI runs use the default '.$kind.' model file until you activate another one.' : '.'));
+    /** done → success, requested → info ("sent for approval"), error → error. */
+    private static function flashKey(array $result): string
+    {
+        return match ($result['status']) {
+            'done' => 'success',
+            'requested' => 'info',
+            default => 'error',
+        };
     }
 
     /** New users, submitted delineations and drone uploads in each of the last 4 weeks (local time). */
@@ -608,6 +584,18 @@ class AdminController extends Controller
     {
         $items = [];
         $plural = fn (int $count, string $word) => $count.' '.Str::plural($word, $count);
+
+        // Regular admins' decisions waiting for a super admin (AdminActions).
+        $waitingApproval = AdminActionRequest::pending()->count();
+        if (! User::superAdmins()->exists()) {
+            $items[] = ['tone' => 'danger', 'icon' => 'bi-shield-exclamation', 'title' => 'No super administrator',
+                'text' => 'Deletions, role changes and AI model changes by admins wait for one. Run php artisan users:make-super-admin <email> on the server.',
+                'url' => route('admin.approvals.index'), 'action' => 'Approvals'];
+        } elseif ($waitingApproval > 0 && Auth::user()->isSuperAdmin()) {
+            $items[] = ['tone' => 'warning', 'icon' => 'bi-shield-check', 'title' => $plural($waitingApproval, 'request').' waiting for your approval',
+                'text' => 'Admins asked to delete records, change roles or change AI models. Nothing happens until you decide.',
+                'url' => route('admin.approvals.index'), 'action' => 'Review'];
+        }
 
         foreach ($this->aiModelStatus() as $model) {
             if (! $model['ready']) {
@@ -739,13 +727,14 @@ class AdminController extends Controller
 
     public function users()
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
         $users = User::paginate(20);
         $totalUsers = User::count();
         $verifiedUsers = User::whereNotNull('email_verified_at')->count();
         $newSignups = User::where('created_at', '>=', now()->subMonth())->count();
-        $adminUsers = User::where('role', 'admin')->count();
+        $adminUsers = User::admins()->count();
+        $superAdminUsers = User::superAdmins()->count();
         // Logged in right now (a live session), and the ids so each row can say so.
         $loggedInNowIds = User::loggedInNowIds();
         $loggedInNowCount = count($loggedInNowIds);
@@ -770,6 +759,10 @@ class AdminController extends Controller
             'verifiedUsers' => $verifiedUsers,
             'newSignups' => $newSignups,
             'adminUsers' => $adminUsers,
+            'superAdminUsers' => $superAdminUsers,
+            'isSuperAdmin' => Auth::user()->isSuperAdmin(),
+            // Deletions and role changes waiting for a super admin, per user on this page.
+            'pendingUserRequests' => AdminActionRequest::pendingByTarget('user', $users->getCollection()->modelKeys()),
             'loggedInNowIds' => $loggedInNowIds,
             'loggedInNowCount' => $loggedInNowCount,
             'roleCounts' => $roleCounts,
@@ -779,7 +772,7 @@ class AdminController extends Controller
 
     public function show(Request $request, User $user)
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
         $userActivities = $user->activities()->latest()->take(15)->get();
 
@@ -798,7 +791,8 @@ class AdminController extends Controller
 
     public function edit(Request $request, User $user)
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
+        $this->authorizeManage($user);
 
         if ($request->ajax()) {
             return view('admin.partials.user-edit-modal', ['user' => $user]);
@@ -807,9 +801,10 @@ class AdminController extends Controller
         return view('admin.user-edit', ['user' => $user]);
     }
 
-    public function update(Request $request, User $user)
+    public function update(Request $request, User $user, AdminActions $actions)
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
+        $this->authorizeManage($user);
 
         if (! $request->filled('password') && ! $request->filled('password_confirmation')) {
             $request->request->remove('password');
@@ -841,7 +836,8 @@ class AdminController extends Controller
 
         $validated = $request->validate($nameRules + [
             'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id],
-            'role' => ['required', 'in:admin,end_user,expert'],
+            // Only super admins hand out admin access; the user's current role is always accepted (unchanged).
+            'role' => ['required', 'in:'.implode(',', array_unique([...AdminActions::assignableRoles(Auth::user()), $user->role]))],
             'organization' => ['nullable', 'string', 'max:255'],
             'phone' => ['nullable', 'regex:/^09[0-9]{9}$/', 'string'],
             'password' => array_merge(['nullable'], $passwordRules),
@@ -854,21 +850,15 @@ class AdminController extends Controller
             'suffix.regex' => 'Suffix can only contain letters and periods (e.g. Jr., Sr., III).',
             'email.unique' => RegisteredUserController::EMAIL_TAKEN_MESSAGE,
             'role.required' => 'Choose a role for this user.',
+            'role.in' => 'Only a super administrator can give administrator access.',
             'phone.regex' => 'Phone number must be 11 digits starting with 09 (e.g. 09123456789).',
         ]);
 
-        // Admin access must not be lost by accident: admins cannot change their own role,
-        // and the last remaining admin account cannot be demoted.
-        if ($user->isAdmin() && $validated['role'] !== User::ROLE_ADMIN) {
-            $message = Auth::id() === $user->id
-                ? 'You cannot change your own administrator role.'
-                : (User::where('role', User::ROLE_ADMIN)->count() <= 1
-                    ? 'At least one administrator account must remain.'
-                    : null);
-
-            if ($message !== null) {
-                throw ValidationException::withMessages(['role' => $message]);
-            }
+        // A role change is its own decision (AdminActions): checked before anything is saved, then run at
+        // once by a super admin or sent to one for approval. The other fields are saved either way.
+        $roleChange = $validated['role'] !== $user->role ? ['role' => $validated['role'], 'from' => $user->role] : null;
+        if ($roleChange && ($blocker = $actions->check(AdminActions::CHANGE_ROLE, $user, $roleChange, Auth::user())) !== null) {
+            throw ValidationException::withMessages(['role' => $blocker]);
         }
 
         // The User model rebuilds the display name from the parts (or the parts from a full name).
@@ -883,23 +873,12 @@ class AdminController extends Controller
 
         $user->fill($nameFields + [
             'email' => $validated['email'],
-            'role' => $validated['role'],
             'organization' => $validated['organization'] ?? null,
             'phone' => $validated['phone'] ?? null,
         ]);
 
         if (! empty($validated['password'])) {
             $user->password = Hash::make($validated['password']);
-        }
-
-        // Promoting an applicant by hand settles their pending application too.
-        if ($validated['role'] === 'expert' && $user->hasPendingExpertApplication()) {
-            $user->forceFill([
-                'expert_application_status' => User::EXPERT_APPLICATION_APPROVED,
-                'expert_reviewed_at' => now(),
-                'expert_reviewed_by' => Auth::id(),
-            ]);
-            $user->deleteExpertApplicationNotifications(); // before save, while the original name is known
         }
 
         $user->save();
@@ -912,23 +891,42 @@ class AdminController extends Controller
             $user,
         );
 
+        $result = $roleChange
+            ? $actions->submit(Auth::user(), AdminActions::CHANGE_ROLE, $user, $roleChange)
+            : ['status' => 'done', 'message' => ''];
+        $flashKey = self::flashKey($result);
+        $message = $result['status'] === 'requested'
+            ? 'Profile saved. '.$result['message']
+            : trim('User updated successfully. '.$result['message']);
+
         if ($request->ajax()) {
-            // The Users page reloads after a modal save and shows this as its success toast.
-            $request->session()->flash('success', 'User updated successfully.');
+            // The Users page reloads after a modal save and shows this as its toast.
+            $request->session()->flash($flashKey, $message);
 
             return response()->json([
-                'success' => 'User updated successfully.',
-                'user' => $user,
+                'success' => $message,
+                'approval_requested' => $result['status'] === 'requested',
+                'user' => $user->fresh(),
             ]);
         }
 
-        return redirect()->route('admin.users.edit', $user)->with('success', 'User updated successfully.');
+        return redirect()->route('admin.users.edit', $user)->with($flashKey, $message);
+    }
+
+    /** Regular admins manage residents, experts and their own account; admin accounts are for super admins. */
+    private function authorizeManage(User $user): void
+    {
+        abort_unless(
+            AdminActions::canManageUser(Auth::user(), $user),
+            403,
+            'Only a super administrator can manage administrator accounts.',
+        );
     }
 
     /** Opens the certificate an applicant uploaded with their expert application (admins only). */
     public function expertCertificate(User $user)
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
         $path = $user->expert_certificate_path;
         $disk = Storage::disk('local');
@@ -945,7 +943,7 @@ class AdminController extends Controller
 
     public function approveExpertApplication(User $user): RedirectResponse
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
         if (! $user->hasPendingExpertApplication()) {
             return redirect()->route('admin.users')->with('error', 'This expert application has already been reviewed.');
@@ -968,7 +966,7 @@ class AdminController extends Controller
 
     public function rejectExpertApplication(Request $request, User $user): RedirectResponse
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
         $validated = $request->validate([
             'rejection_notes' => ['nullable', 'string', 'max:1000'],
@@ -994,16 +992,14 @@ class AdminController extends Controller
         return redirect()->route('admin.users')->with('success', 'Expert application from '.$user->name.' was rejected.');
     }
 
-    public function destroy(User $user)
+    public function destroy(User $user, AdminActions $actions)
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
-        if (Auth::id() === $user->id) {
-            return back()->with('error', 'You cannot delete your own account.');
-        }
+        $result = $actions->submit(Auth::user(), AdminActions::DELETE_USER, $user);
 
-        $user->delete();
-
-        return redirect()->route('admin.users')->with('success', 'User deleted successfully.');
+        return $result['status'] === 'error'
+            ? back()->with('error', $result['message'])
+            : redirect()->route('admin.users')->with(self::flashKey($result), $result['message']);
     }
 }

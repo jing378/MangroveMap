@@ -30,19 +30,19 @@ class PublicController extends Controller
             ->latest('approved_at')
             ->get();
 
-        $records = $delineations->map(fn(Delineation $delineation) => $this->publicPayload($delineation));
-        $features = $records->flatMap(fn(array $record) => $record['features']);
+        $records = $delineations->map(fn (Delineation $delineation) => $this->publicPayload($delineation));
+        $features = $records->flatMap(fn (array $record) => $record['features']);
 
         // Same visibility as for residents: freely drawn areas, or ones on a still-approved delineation.
         $recommendations = PlantingRecommendation::query()
-            ->where(fn($query) => $query
+            ->where(fn ($query) => $query
                 ->whereNull('delineation_id')
-                ->orWhereHas('delineation', fn($delineation) => $delineation->approved()))
+                ->orWhereHas('delineation', fn ($delineation) => $delineation->approved()))
             ->with(['user:id,name', 'delineation:id,name'])
             ->latest()
             ->limit(self::RECOMMENDATIONS_LIMIT)
             ->get()
-            ->map(fn(PlantingRecommendation $recommendation) => $this->publicRecommendationPayload($recommendation))
+            ->map(fn (PlantingRecommendation $recommendation) => $this->publicRecommendationPayload($recommendation))
             ->values();
 
         // Approved drone imagery (GeoTIFF tiles), drawn under its AI delineation.
@@ -52,9 +52,9 @@ class PublicController extends Controller
             ->latest('processed_at')
             ->limit(self::DRONE_IMAGERY_LIMIT)
             ->get()
-            ->filter(fn(DroneImageryLayer $layer) => is_array($layer->bounds)
+            ->filter(fn (DroneImageryLayer $layer) => is_array($layer->bounds)
                 && $layer->tiles_path === "drone-imagery/tiles/{$layer->id}")
-            ->map(fn(DroneImageryLayer $layer) => [
+            ->map(fn (DroneImageryLayer $layer) => [
                 'id' => $layer->id,
                 'name' => $layer->name,
                 'bounds' => $layer->bounds,
@@ -73,11 +73,11 @@ class PublicController extends Controller
             'suitabilityLevels' => PlantingRecommendation::SUITABILITY_LEVELS,
             'mappedAreaHa' => round($records->sum('area_ha'), 2),
             'barangayCount' => $features
-                ->map(fn(array $feature) => $feature['barangay'] ? $feature['barangay'] . '|' . $feature['municipality'] : null)
+                ->map(fn (array $feature) => $feature['barangay'] ? $feature['barangay'].'|'.$feature['municipality'] : null)
                 ->filter()
                 ->unique()
                 ->count(),
-            'generaCount' => $features->flatMap(fn(array $feature) => $feature['genera'])->unique()->count(),
+            'generaCount' => $features->flatMap(fn (array $feature) => $feature['genera'])->unique()->count(),
             'contributorCount' => $delineations->pluck('user_id')->unique()->count(),
         ]);
     }
@@ -88,8 +88,8 @@ class PublicController extends Controller
     private function publicRecommendationPayload(PlantingRecommendation $recommendation): array
     {
         $features = collect($recommendation->features ?? [])
-            ->filter(fn($feature) => is_array($feature) && is_array($feature['coords'] ?? null) && count($feature['coords']) >= 3)
-            ->map(fn(array $feature) => [
+            ->filter(fn ($feature) => is_array($feature) && is_array($feature['coords'] ?? null) && count($feature['coords']) >= 3)
+            ->map(fn (array $feature) => [
                 'coords' => $feature['coords'],
                 'area_ha' => DelineationObservationRecorder::areaHectares([['type' => 'area', 'coords' => $feature['coords']]]),
                 'location' => $feature['location'] ?? null,
@@ -118,7 +118,7 @@ class PublicController extends Controller
     private function publicPayload(Delineation $delineation): array
     {
         $features = collect($delineation->features ?? [])
-            ->filter(fn($feature) => is_array($feature) && isset($feature['coords']))
+            ->filter(fn ($feature) => is_array($feature) && isset($feature['coords']))
             ->map(function (array $feature) {
                 $details = $feature['location_details'] ?? [];
 
@@ -142,13 +142,13 @@ class PublicController extends Controller
             'created_at' => $delineation->created_at?->toIso8601String(),
             'user' => ['name' => $delineation->user?->name],
             'area_ha' => round($features->sum('area_ha'), 4),
-            'genera' => $features->flatMap(fn(array $feature) => $feature['genera'])->unique()->values(),
+            'genera' => $features->flatMap(fn (array $feature) => $feature['genera'])->unique()->values(),
             'source_label' => $delineation->sourceLabel(),
             'genus_canopy' => $delineation->droneImageryLayer?->genusCanopyShares(),
             'features' => $features,
             'coverage_trend' => $delineation->annualObservations
                 ->sortBy('year')
-                ->map(fn($observation) => ['year' => $observation->year, 'area_ha' => $observation->coverage_area_ha])
+                ->map(fn ($observation) => ['year' => $observation->year, 'area_ha' => $observation->coverage_area_ha])
                 ->values(),
         ];
     }

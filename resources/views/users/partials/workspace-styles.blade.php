@@ -1239,6 +1239,78 @@
     color: var(--fg-d04030, #d04030);
   }
 
+  .delineation-overlap-box {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    background: var(--bg-fff7e6, #fff7e6);
+    border: 1px solid var(--bd-f0d29a, #f0d29a);
+    border-radius: 10px;
+    font-size: 12px;
+    color: var(--fg-7a5310, #7a5310);
+  }
+
+  .delineation-overlap-box[hidden] {
+    display: none;
+  }
+
+  .delineation-overlap-box strong {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 4px;
+    color: var(--fg-9a5b00, #9a5b00);
+  }
+
+  .delineation-overlap-box p {
+    margin: 0 0 8px;
+  }
+
+  .delineation-overlap-list {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .delineation-overlap-list li {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    background: var(--bg-ffffff, #ffffff);
+    border: 1px solid var(--bd-f0d29a, #f0d29a);
+    border-radius: 8px;
+  }
+
+  .delineation-overlap-list li span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .delineation-overlap-list small {
+    display: block;
+    color: var(--fg-7a5310, #7a5310);
+  }
+
+  .delineation-overlap-show {
+    flex: none;
+    padding: 4px 10px;
+    font: inherit;
+    font-weight: 700;
+    color: var(--fg-9a5b00, #9a5b00);
+    background: transparent;
+    border: 1px solid var(--bd-f0d29a, #f0d29a);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .delineation-overlap-show:hover,
+  .delineation-overlap-show:focus-visible {
+    background: var(--bg-fff7e6, #fff7e6);
+  }
+
   .d-card {
     background: var(--bg-f7faf7, #f7faf7);
     border: 1px solid var(--bd-e0e8e0, #e0e8e0);
@@ -1463,6 +1535,47 @@
   :is(#delineationInfoCard, #recommendationForm) .d-field-label em.is-required {
     background: var(--bg-fdecea, #fdecea);
     color: var(--fg-b42318, #b42318);
+  }
+
+  /* "Field observations": one line saying what it is for, and quick starts that add a labelled line. */
+  #delineationInfoCard .d-field-help {
+    margin: 6px 0 8px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--fg-5b7864, #5b7864);
+  }
+
+  .notes-prompts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .notes-prompt {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border: 1px solid var(--bd-d4dfd4, #d4dfd4);
+    border-radius: 999px;
+    background: var(--bg-ffffff, #ffffff);
+    color: var(--fg-2f5a46, #2f5a46);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .notes-prompt:hover,
+  .notes-prompt:focus-visible {
+    border-color: #1e9e62;
+    background: var(--bg-edf7f2, #edf7f2);
+    color: var(--fg-1e9e62, #1e9e62);
+  }
+
+  .notes-prompt .bi {
+    font-size: 12px;
   }
 
   /* The recommendation fields keep their own spacing rules; only the label row comes from .d-field-label. */

@@ -124,5 +124,7 @@
 </div>
 <div class="modal-actions">
     <button type="button" class="btn-secondary" data-modal-close>Close</button>
+    @if (\App\Services\AdminActions::canManageUser(auth()->user(), $user))
     <button type="button" class="btn-primary modal-edit-button" data-url="{{ route('admin.users.edit', $user) }}"><i class="bi bi-pencil"></i> Edit</button>
+    @endif
 </div>

@@ -116,15 +116,20 @@
                             <button type="submit" class="action-btn" title="Retry processing"><i class="bi bi-arrow-repeat"></i></button>
                         </form>
                         @endif
-                        @unless($layer->isProcessing() || $layer->isSegmenting())
+                        @php($waiting = $approvalRequests->get($layer->id))
+                        @if($waiting)
+                        @include('admin.partials.awaiting-approval', ['requests' => $waiting])
+                        @elseif(! ($layer->isProcessing() || $layer->isSegmenting()))
+                        {{-- A regular admin's delete waits for a super admin (AdminActions). --}}
                         <form method="POST" action="{{ route('admin.map-layers.imagery.destroy', $layer) }}"
-                            data-confirm="Delete this record?" data-confirm-message="&quot;{{ $layer->name }}&quot; and all of its uploaded TIFFs and tiles are deleted. This cannot be undone.{{ $layer->delineation ? ' Its delineation "'.$layer->delineation->name.'" is deleted with it, and the owner is notified.' : '' }}"
-                            data-confirm-label="Delete" data-confirm-tone="danger" data-busy-label="Deleting...">
+                            data-confirm="{{ $needsApproval ? 'Ask to delete this record?' : 'Delete this record?' }}"
+                            data-confirm-message="{{ $needsApproval ? 'A super administrator must approve this first; nothing changes until then. Once approved, ' : '' }}&quot;{{ $layer->name }}&quot; and all of its uploaded TIFFs and tiles are deleted. This cannot be undone.{{ $layer->delineation ? ' Its delineation "'.$layer->delineation->name.'" is deleted with it, and the owner is notified.' : '' }}"
+                            data-confirm-label="{{ $needsApproval ? 'Send for approval' : 'Delete' }}" data-confirm-tone="danger" data-busy-label="{{ $needsApproval ? 'Sending...' : 'Deleting...' }}">
                             @csrf
                             @method('DELETE')
-                            <button type="submit" class="action-btn delete" title="Delete"><i class="bi bi-trash"></i></button>
+                            <button type="submit" class="action-btn delete" title="{{ $needsApproval ? 'Ask to delete (needs approval)' : 'Delete' }}"><i class="bi bi-trash"></i></button>
                         </form>
-                        @endunless
+                        @endif
                     </div>
                 </td>
             </tr>

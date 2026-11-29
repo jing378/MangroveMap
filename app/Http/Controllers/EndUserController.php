@@ -14,6 +14,7 @@ use App\Notifications\DelineationWithdrawn;
 use App\Services\ApprovedCoverageStats;
 use App\Services\BoundaryResolver;
 use App\Services\DelineationObservationRecorder;
+use App\Services\DelineationReassessment;
 use App\Services\FieldWeatherService;
 use App\Services\MangroveComparison;
 use App\Services\MangroveHistoryStats;
@@ -294,6 +295,8 @@ class EndUserController extends Controller
                     'name' => $delineation->reassessedDelineation->name ?: "Delineation {$delineation->reassessedDelineation->id}",
                 ]
                 : null,
+            // Pending: other delineations it overlaps, so a review catches the same mangroves mapped twice.
+            'overlaps' => $this->overlapsForPanel($delineation, $viewer),
         ]);
         unset($payload['reassessed_delineation']); // loaded above; the panel only needs id and name
 
@@ -302,6 +305,24 @@ class EndUserController extends Controller
         }
 
         return $payload;
+    }
+
+    /** One instance per request, so the overlap pool is loaded once for the whole map payload. */
+    private ?DelineationReassessment $reassessment = null;
+
+    /**
+     * Delineations a pending one overlaps, for its owner and experts (DelineationReassessment::overlapsOf).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function overlapsForPanel(Delineation $delineation, ?User $viewer): array
+    {
+        if ($viewer === null || $delineation->is_approved || $delineation->is_rejected
+            || (! $viewer->isExpert() && $delineation->user_id !== $viewer->id)) {
+            return [];
+        }
+
+        return ($this->reassessment ??= app(DelineationReassessment::class))->overlapsOf($delineation, $viewer);
     }
 
     private function userCanViewDelineationOnMap(User $user, Delineation $delineation): bool
@@ -543,7 +564,8 @@ class EndUserController extends Controller
             'features.*.genera' => ['nullable', 'array'],
             'features.*.genera.*' => ['string', 'max:100'],
             'name' => ['required', 'string', 'max:191'],
-            'notes' => ['required', 'string'],
+            // "Field observations" (optional): what the person saw, to help the expert review it.
+            'notes' => ['nullable', 'string', 'max:5000'],
             'genera' => ['nullable', 'array'],
             'genera.*' => ['string', 'max:100'],
         ]);
@@ -592,7 +614,8 @@ class EndUserController extends Controller
             'features.*.genera' => ['nullable', 'array'],
             'features.*.genera.*' => ['string', 'max:100'],
             'name' => ['required', 'string', 'max:191'],
-            'notes' => ['required', 'string'],
+            // "Field observations" (optional): what the person saw, to help the expert review it.
+            'notes' => ['nullable', 'string', 'max:5000'],
         ]);
 
         $features = collect($data['features'])->map(fn (array $feature) => [
@@ -628,7 +651,7 @@ class EndUserController extends Controller
 
             $delineation->update([
                 'name' => $data['name'],
-                'notes' => $data['notes'],
+                'notes' => $data['notes'] ?? null,
                 'features' => $features,
                 'is_approved' => false,
                 'approved_at' => null,
@@ -702,8 +725,9 @@ class EndUserController extends Controller
             'features.*.coords' => ['required', 'array', 'min:1', 'max:10000'],
             'features.*.genera' => ['nullable', 'array'],
             'features.*.genera.*' => ['string', 'max:100'],
-            // Edit Delineation also saves the notes (the genus travels with each shape above). Left out = unchanged.
-            'notes' => ['sometimes', 'required', 'string', 'max:5000'],
+            // Edit Delineation also saves the field observations (the genus travels with each shape above). Left out =
+            // unchanged; sent empty = cleared (they are optional).
+            'notes' => ['sometimes', 'nullable', 'string', 'max:5000'],
             // Experts say whether the edit fixes the drawing or records a real change in the mangroves.
             'record_as' => ['nullable', 'string', 'in:correction,observation'],
             // The app clock is UTC; "today" is judged in local (Philippine) time like the date picker.
@@ -715,7 +739,6 @@ class EndUserController extends Controller
             'observation_date.after_or_equal' => 'The observation date must be in 2000 or later.',
             'observation_source.required' => 'Choose where the change was observed.',
             'observation_source.in' => 'Choose where the change was observed.',
-            'notes.required' => 'Notes cannot be empty.',
         ]);
 
         $recordsObservation = ($data['record_as'] ?? 'correction') === 'observation';
@@ -793,7 +816,7 @@ class EndUserController extends Controller
             // preserved. The previous notes are in the revision snapshot above.
             $changes = ['features' => $features];
             if (array_key_exists('notes', $data)) {
-                $changes['notes'] = trim($data['notes']);
+                $changes['notes'] = trim((string) $data['notes']) ?: null;
             }
             $delineation->update($changes);
 

@@ -33,11 +33,31 @@ gdal.UseExceptions()
 ogr.UseExceptions()
 
 
-def write_json(path, payload):
+def write_json(path, payload, required=True):
+    """Write atomically (temp file, then rename).
+
+    On Windows the rename fails with "Access is denied" while another process has the target open,
+    e.g. PHP reading progress.json for the page's progress poll. Retry for a moment; a progress update
+    (required=False) that still can't be written is skipped rather than failing the whole job.
+    """
     temporary = path + ".tmp"
     with open(temporary, "w", encoding="utf-8") as handle:
         json.dump(payload, handle, separators=(",", ":"))
-    os.replace(temporary, path)
+
+    for attempt in range(20):
+        try:
+            os.replace(temporary, path)
+            return
+        except PermissionError:
+            time.sleep(0.05 * (attempt + 1))
+
+    if required:
+        os.replace(temporary, path)  # last try: let the error through
+    else:
+        try:
+            os.remove(temporary)
+        except OSError:
+            pass
 
 
 def load_areas(path, target_srs):
@@ -163,7 +183,7 @@ def main():
         for column in range(columns):
             done += 1
             if time.monotonic() - last_report > 1.0:
-                write_json(progress_path, {"done": done, "total": total})
+                write_json(progress_path, {"done": done, "total": total}, required=False)
                 last_report = time.monotonic()
 
             x_off, y_off = column * size, row * size
@@ -269,7 +289,7 @@ def main():
         "tiles": tiles,
     }
     write_json(os.path.join(args.out, "tiles.json"), manifest)
-    write_json(progress_path, {"done": total, "total": total})
+    write_json(progress_path, {"done": total, "total": total}, required=False)
     print(json.dumps({
         "tile_count": len(tiles),
         "columns": columns,

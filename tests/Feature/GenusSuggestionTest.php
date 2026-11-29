@@ -408,7 +408,7 @@ class GenusSuggestionTest extends TestCase
         Process::fake(['*' => Process::result(json_encode([
             'ok' => true, 'task' => 'segment', 'classes' => ['Avicennia', 'Rhizophora', 'Sonneratia'],
         ]))]);
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = User::factory()->create(['role' => 'super_admin']);
         $unet = AIModel::create([
             'name' => 'U-Net', 'model_type' => 'segmentation', 'version' => '1',
             'status' => 'completed', 'model_path' => $this->file('unet.pth'), 'is_active' => true,
@@ -493,7 +493,7 @@ class GenusSuggestionTest extends TestCase
 
     public function test_admin_can_switch_back_to_an_earlier_model_of_the_same_type(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = User::factory()->create(['role' => 'super_admin']);
         $unet = AIModel::create([
             'name' => 'U-Net', 'model_type' => 'segmentation', 'version' => '1',
             'status' => 'completed', 'model_path' => $this->file('unet.pth'), 'is_active' => true,

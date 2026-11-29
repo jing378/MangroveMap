@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Models\UserActivity;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
 
 class ProfileController extends Controller
@@ -18,7 +18,7 @@ class ProfileController extends Controller
     {
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             return redirect()->route('login')->with('error', 'Please log in first.');
         }
 
@@ -32,7 +32,7 @@ class ProfileController extends Controller
     {
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             return redirect()->route('login')->with('error', 'Please log in first.');
         }
 
@@ -48,7 +48,7 @@ class ProfileController extends Controller
             'middle_name' => ['nullable', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
             'suffix' => ['nullable', 'string', 'max:10', 'regex:/^[\pL.\s]+$/u'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email,' . $user->id],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id],
             'phone' => ['required', 'regex:/^[0-9]{11}$/', 'string'],
             'profile_image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:2048'],
         ];
@@ -124,7 +124,7 @@ class ProfileController extends Controller
                 'email' => $user->email,
                 'phone' => $user->phone,
                 'organization' => $user->organization,
-                'profile_image_url' => $user->profile_image ? asset('storage/' . $user->profile_image) : null,
+                'profile_image_url' => $user->profile_image ? asset('storage/'.$user->profile_image) : null,
             ]);
         }
 
@@ -156,8 +156,8 @@ class ProfileController extends Controller
             'expert_certificate' => [
                 'required',
                 'file',
-                'mimes:' . implode(',', User::EXPERT_CERTIFICATE_MIMES),
-                'max:' . User::EXPERT_CERTIFICATE_MAX_KB,
+                'mimes:'.implode(',', User::EXPERT_CERTIFICATE_MIMES),
+                'max:'.User::EXPERT_CERTIFICATE_MAX_KB,
             ],
         ], [
             'organization.required' => 'Organization or affiliation is required for an expert application.',
@@ -209,7 +209,7 @@ class ProfileController extends Controller
     {
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             return redirect()->route('login')->with('error', 'Please log in first.');
         }
 
@@ -219,7 +219,7 @@ class ProfileController extends Controller
         ]);
 
         // Check if current password is correct
-        if (!Hash::check($validated['current_password'], $user->password)) {
+        if (! Hash::check($validated['current_password'], $user->password)) {
             return back()->withErrors(['current_password' => 'The current password is incorrect.']);
         }
 

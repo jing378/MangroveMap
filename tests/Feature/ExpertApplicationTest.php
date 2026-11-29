@@ -90,7 +90,7 @@ class ExpertApplicationTest extends TestCase
             ->assertSee('DENR CENRO Maasin')
             ->assertSee('Review')
             ->assertDontSee('Review application')
-            ->assertSee('href="' . route('admin.users', [], false) . '#expert-applications"', false);
+            ->assertSee('href="'.route('admin.users', [], false).'#expert-applications"', false);
     }
 
     /** Sends the admins the "New expert account application" alert, as registration does. */
@@ -132,7 +132,7 @@ class ExpertApplicationTest extends TestCase
 
     public function test_deleting_an_applicant_removes_the_admins_review_notification(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = User::factory()->create(['role' => 'super_admin']);
         $applicant = $this->applicant();
         $this->alertAdminsAbout($applicant);
 
@@ -316,7 +316,7 @@ class ExpertApplicationTest extends TestCase
 
         $user = User::where('email', 'ana@example.com')->firstOrFail();
         $this->assertSame('forester-license.pdf', $user->expert_certificate_name);
-        $this->assertStringStartsWith(User::EXPERT_CERTIFICATE_DIRECTORY . '/', $user->expert_certificate_path);
+        $this->assertStringStartsWith(User::EXPERT_CERTIFICATE_DIRECTORY.'/', $user->expert_certificate_path);
         Storage::disk('local')->assertExists($user->expert_certificate_path);
     }
 
@@ -450,7 +450,7 @@ class ExpertApplicationTest extends TestCase
         Notification::assertSentTo($applicant, ExpertApplicationReviewed::class, fn ($n) => $n->approved);
         $this->assertDatabaseHas('user_activities', [
             'user_id' => $admin->id,
-            'activity' => 'Approved expert application: ' . $applicant->name,
+            'activity' => 'Approved expert application: '.$applicant->name,
         ]);
     }
 
@@ -508,7 +508,7 @@ class ExpertApplicationTest extends TestCase
 
     public function test_manually_promoting_applicant_settles_application(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = User::factory()->create(['role' => 'super_admin']);
         $applicant = $this->applicant();
 
         $this->actingAs($admin)->put(route('admin.users.update', $applicant), [

@@ -111,6 +111,8 @@ class AdminAlert extends Notification implements ShouldQueue
             'data_update' => 'bi-arrow-repeat',
             'user_action' => 'bi-check-circle',
             'feedback' => 'bi-chat-left-text',
+            'approval_request' => 'bi-shield-exclamation',
+            'approval_decided' => 'bi-shield-check',
             default => 'bi-info-circle',
         };
     }

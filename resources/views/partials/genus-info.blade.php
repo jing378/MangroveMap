@@ -796,6 +796,9 @@
         const credit = el('a', { className: 'genus-info-credit', href: info.source, target: '_blank', rel: 'noopener', textContent: info.credit });
         credit.dataset.noProgress = '';
         body.appendChild(credit);
+      } else if (info?.credit) {
+        // A photo from the field guide has no page to link to: the credit as text.
+        body.appendChild(el('span', { className: 'genus-info-credit', textContent: info.credit }));
       }
       const parts = [photo, body];
 

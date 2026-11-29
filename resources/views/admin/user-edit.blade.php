@@ -41,10 +41,15 @@
                 <div class="form-group">
                     <label for="role">Role</label>
                     <select id="role" name="role" required>
-                        <option value="admin" {{ old('role', $user->role) === 'admin' ? 'selected' : '' }}>Administrator</option>
-                        <option value="end_user" {{ old('role', $user->role) === 'end_user' ? 'selected' : '' }}>Resident</option>
-                        <option value="expert" {{ old('role', $user->role) === 'expert' ? 'selected' : '' }}>Expert</option>
+                        @foreach (\App\Models\User::ROLE_LABELS as $roleValue => $roleName)
+                        @if (in_array($roleValue, \App\Services\AdminActions::assignableRoles(auth()->user()), true) || $user->role === $roleValue)
+                        <option value="{{ $roleValue }}" @selected(old('role', $user->role) === $roleValue)>{{ $roleName }}</option>
+                        @endif
+                        @endforeach
                     </select>
+                    @unless (auth()->user()->isSuperAdmin())
+                    <small>A role change is sent to a super administrator for approval.</small>
+                    @endunless
                 </div>
                 <div class="form-group">
                     <label for="organization">Organization</label>

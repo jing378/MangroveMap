@@ -14,7 +14,7 @@ class AdminReminderController extends Controller
 {
     public function store(Request $request, AdminReminderSender $sender): RedirectResponse
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
         $data = $request->validate([
             'kind' => ['required', Rule::in(AdminReminder::KINDS)],

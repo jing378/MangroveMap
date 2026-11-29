@@ -71,6 +71,10 @@ class DroneImageryReviewTest extends TestCase
             ->assertSee('Confirm &amp; submit for review', false)
             ->assertSee('Quick guide')
             ->assertSee('An expert reviews it before it goes on the map.')
+            // Optional "Field observations" with what it is for and quick starts (like the Delineate page).
+            ->assertSee('Field observations')
+            ->assertSee('data-notes-prompt="Flown"', false)
+            ->assertDontSee('placeholder="Anything the reviewer should know"', false)
             ->assertSee(str_replace('/', '\/', route('drone-imagery.preview', $layer->id)), false);
 
         $this->actingAs($owner)->get(route('drone-imagery.preview', $layer->id))

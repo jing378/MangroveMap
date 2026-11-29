@@ -234,15 +234,7 @@
     }
 
     // Local/common names for Philippine mangrove genera
-    const genusLocalNames = {
-      'Rhizophora': 'Bakawan',
-      'Avicennia': 'Bungalon',
-      'Sonneratia': 'Pagatpat',
-      'Bruguiera': 'Pototan',
-      'Ceriops': 'Tungog',
-      'Xylocarpus': 'Tabigi',
-      'Nypa': 'Nipa/Sasa',
-    };
+    const genusLocalNames = @json(\App\Support\MangroveGenera::localNames()); // MangroveGenera::INFO
 
     function getGenusDisplayLabel(genus) {
       const local = genusLocalNames[genus];
@@ -871,6 +863,7 @@
               drone_imagery_layer_id: record.drone_imagery_layer_id || null,
               genus_canopy: record.genus_canopy || null,
               reassesses: record.reassesses || null,
+              overlaps: Array.isArray(record.overlaps) ? record.overlaps : [],
               is_approved: !!record.is_approved,
               is_rejected: !!record.is_rejected,
               is_own: true,
@@ -915,6 +908,7 @@
           drone_imagery_layer_id: record.drone_imagery_layer_id || null,
           genus_canopy: record.genus_canopy || null,
           reassesses: record.reassesses || null,
+          overlaps: Array.isArray(record.overlaps) ? record.overlaps : [],
           is_approved: !!record.is_approved,
           is_rejected: !!record.is_rejected,
           rejection_notes: record.rejection_notes || null,
@@ -1404,6 +1398,7 @@
           : (feature.source === 'ai' ? 'Drone imagery AI (draft)'
             : feature.source === 'shapefile' ? 'Imported from a shapefile' : 'Drawn on the map');
       document.getElementById('delineationFeatureArea').textContent = formatFeatureAreaHectares(feature);
+      renderDelineationOverlaps(feature);
       const locationEl = document.getElementById('delineationFeatureLocation');
       if (locationEl) {
         updateFeatureLocationDisplay(feature, i);
@@ -1624,12 +1619,7 @@
       const selectedFeature = drawnFeatures[selectedDrawnIndex];
       if (!feature || !isEditingRejectedRevision) return;
 
-      const notes = document.getElementById('delineationNotes')?.value.trim() || '';
-      if (!notes) {
-        alert('Please fill in Notes before resubmitting.');
-        document.getElementById('delineationNotes')?.focus();
-        return;
-      }
+      const notes = document.getElementById('delineationNotes')?.value.trim() || ''; // optional
 
       if (addingAreaToEdit && currentFeature) {
         window.AppActions.notify('Finish the new area first (click its first point), or stop drawing it.', 'error');
@@ -2092,13 +2082,8 @@
 
       const saveBtn = document.getElementById('saveBoundaryEditBtn');
       if (saveBtn?.dataset.loading === 'true') return;
-      // Notes are sent only when they changed; they can't be emptied, and the genus can't be left blank.
+      // Field observations are sent only when they changed (empty clears them); the genus can't be left blank.
       const notesChanged = boundaryEditNotesChanged();
-      if (notesChanged && !boundaryEditNotes()) {
-        window.AppActions.notify('Notes cannot be empty.', 'error');
-        document.getElementById('delineationNotes')?.focus();
-        return;
-      }
       if (!currentSelectedGenera.length) {
         window.AppActions.notify('Choose at least one Mangrove Genus Present.', 'error');
         document.getElementById('genusQuickSelector')?.classList.add('input-error');
@@ -2385,17 +2370,8 @@
         return null;
       }
 
-      const notesEl = document.getElementById('delineationNotes');
-      const notes = notesEl?.value.trim();
-      const notesValid = Boolean(notes);
-
-      notesEl?.classList.toggle('input-error', !notesValid);
-
-      if (!notesValid) {
-        alert('Please fill in Notes before saving.');
-        notesEl?.focus();
-        return null;
-      }
+      // Field observations (notes) are optional.
+      const notes = document.getElementById('delineationNotes')?.value.trim() || '';
 
       const selectedFeature = drawnFeatures[selectedDrawnIndex];
       return {
@@ -2512,9 +2488,8 @@
       const saveBtn = document.getElementById('saveBtn');
       if (!saveBtn) return;
       const hasUnsaved = Array.isArray(drawnFeatures) && drawnFeatures.some(f => !f.delineation_id);
-      // Genus Present and Notes are required; whitespace-only notes count as blank.
+      // Genus Present is required; field observations (notes) are optional.
       const generaSelected = Array.isArray(currentSelectedGenera) && currentSelectedGenera.length > 0;
-      const notesFilled = Boolean(document.getElementById('delineationNotes')?.value.trim());
       if (isSavingDelineation) {
         // While saving: keep it disabled but fully visible with the loading label.
         saveBtn.disabled = true;
@@ -2524,7 +2499,7 @@
         saveBtn.title = '';
         return;
       }
-      const isDisabled = isGeometryEditLocked() || !hasUnsaved || !generaSelected || !notesFilled;
+      const isDisabled = isGeometryEditLocked() || !hasUnsaved || !generaSelected;
       saveBtn.disabled = isDisabled;
       saveBtn.style.opacity = isDisabled ? '0.4' : '1';
       saveBtn.style.cursor = isDisabled ? 'not-allowed' : 'pointer';
@@ -2532,11 +2507,22 @@
 
       const missing = [];
       if (!generaSelected) missing.push('select at least one Mangrove Genus Present');
-      if (!notesFilled) missing.push('fill in Notes');
       saveBtn.title = hasUnsaved && missing.length && !isGeometryEditLocked()
         ? `To save, ${missing.join(' and ')}.`
         : '';
     }
+
+    document.querySelectorAll('[data-notes-prompt]').forEach(button => button.addEventListener('click', () => {
+      const notesEl = document.getElementById('delineationNotes');
+      if (!notesEl || notesEl.disabled) return;
+      const label = `${button.dataset.notesPrompt}: `;
+      const text = notesEl.value.replace(/\s+$/, '');
+      notesEl.value = text ? `${text}\n${label}` : label;
+      notesEl.focus();
+      notesEl.setSelectionRange(notesEl.value.length, notesEl.value.length);
+      notesEl.scrollTop = notesEl.scrollHeight;
+      notesEl.dispatchEvent(new Event('input', { bubbles: true }));
+    }));
 
     document.getElementById('delineationNotes')?.addEventListener('input', function () {
       if (this.value.trim()) this.classList.remove('input-error');
@@ -3677,6 +3663,63 @@
         duration: 0.85,
       });
     }
+
+    // Pending delineations: the others it overlaps (overlaps in the map payload), so an expert reviewing it sees
+    // the same mangroves mapped twice (e.g. drawn by hand, then flown with a drone) before approving both.
+    function renderDelineationOverlaps(feature) {
+      const box = document.getElementById('delineationOverlapBox');
+      const list = document.getElementById('delineationOverlapList');
+      if (!box || !list) return;
+      const overlaps = !feature.is_approved && !feature.is_rejected && Array.isArray(feature.overlaps) ? feature.overlaps : [];
+      box.hidden = overlaps.length === 0;
+      if (!overlaps.length) {
+        list.replaceChildren();
+        return;
+      }
+      const sharedHa = overlaps.reduce((sum, item) => sum + Number(item.overlap_ha || 0), 0);
+      document.getElementById('delineationOverlapTitle').textContent = overlaps.length === 1
+        ? 'Overlaps another delineation'
+        : `Overlaps ${overlaps.length} other delineations`;
+      document.getElementById('delineationOverlapHint').textContent = isExpertUser
+        ? `About ${sharedHa.toFixed(2)} ha is mapped more than once. Approving both counts it twice: keep one and remove or reject the other.`
+        : `About ${sharedHa.toFixed(2)} ha is mapped more than once. If it is the same place, delete the copy you no longer need.`;
+      list.replaceChildren(...overlaps.map(item => {
+        const li = document.createElement('li');
+        const text = document.createElement('span');
+        const name = document.createElement('strong');
+        name.textContent = `#${item.id} ${item.name}`;
+        const detail = document.createElement('small');
+        const share = item.overlap_percent >= 1 ? `${Math.round(item.overlap_percent)}% of it` : 'under 1% of it';
+        detail.textContent = [
+          `${Number(item.overlap_ha).toFixed(2)} ha shared (${share})`,
+          item.source,
+          item.status === 'approved' ? 'Approved' : 'Pending',
+          item.own ? 'yours' : (item.mapped_by ? `by ${item.mapped_by}` : null),
+        ].filter(Boolean).join(' · ');
+        text.append(name, detail);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'delineation-overlap-show';
+        button.dataset.overlapDelineation = String(item.id);
+        button.textContent = 'Show';
+        li.append(text, button);
+        return li;
+      }));
+    }
+
+    document.getElementById('delineationOverlapList')?.addEventListener('click', event => {
+      const button = event.target.closest('[data-overlap-delineation]');
+      if (!button || isDrawingLocked()) return;
+      const id = Number(button.dataset.overlapDelineation);
+      const featureIndex = drawnFeatures.findIndex(f => Number(f.delineation_id) === id);
+      if (featureIndex >= 0) {
+        selectDrawnFeature(featureIndex);
+        return;
+      }
+      const record = findDelineationRecordById(id);
+      if (record) flyToDelineationRecord(record);
+      else AppActions.notify('That delineation is not loaded on this map.', 'error');
+    });
 
     function openDelineationFromQueryParam() {
       const params = new URLSearchParams(window.location.search);

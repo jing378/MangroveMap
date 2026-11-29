@@ -54,6 +54,7 @@
                 <option value="end_user" @selected(($filters['role'] ?? '') === 'end_user')>Resident</option>
                 <option value="expert" @selected(($filters['role'] ?? '') === 'expert')>Expert</option>
                 <option value="admin" @selected(($filters['role'] ?? '') === 'admin')>Administrator</option>
+                <option value="super_admin" @selected(($filters['role'] ?? '') === 'super_admin')>Super Administrator</option>
             </select>
             <label class="date-filter">
                 <span>From</span>

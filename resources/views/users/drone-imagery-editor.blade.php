@@ -307,38 +307,55 @@
             font-weight: 800;
         }
 
-        /* One card per AI result on the map: what it is, its colours and its own Show/Hide. */
+        /* The AI results as one layer list ("On the map"): a row per result with its colours and an on/off switch. */
         .drone-editor-layers {
-            display: grid;
-            gap: 8px;
             margin-top: 10px;
+            border: 1px solid var(--bd-dfe9e1, #dfe9e1);
+            border-radius: 12px;
+            background: var(--bg-ffffff, #ffffff);
+            overflow: hidden;
+        }
+
+        .drone-editor-layers-title {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--bd-e8efe9, #e8efe9);
+            background: var(--bg-f7faf8, #f7faf8);
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: .4px;
+            text-transform: uppercase;
+            color: var(--fg-2f5a46, #2f5a46);
+        }
+
+        /* No rows yet (before the AI has run): no empty box either. */
+        .drone-editor-layers:not(:has(.drone-editor-layer:not([hidden]))) {
+            display: none;
         }
 
         .drone-editor-layer {
-            border: 1px solid var(--bd-d4e0d4, #d4e0d4);
-            border-radius: 12px;
-            padding: 10px 12px;
-            background: var(--bg-ffffff, #fff);
-            transition: border-color .15s, background .15s;
+            padding: 11px 12px;
         }
 
-        .drone-editor-layer.is-on {
-            border-color: #1e9e62;
-                        background: var(--bg-f3fbf6, #f3fbf6);
+        .drone-editor-layer + .drone-editor-layer:not([hidden]) {
+            border-top: 1px solid var(--bd-e8efe9, #e8efe9);
         }
 
         .drone-editor-layer-head {
             display: flex;
-            align-items: flex-start;
-            gap: 10px;
+            align-items: center;
+            gap: 12px;
         }
 
         .drone-editor-layer-swatch {
             flex: none;
-            width: 26px;
-            height: 26px;
-            margin-top: 2px;
-            border-radius: 7px;
+            align-self: flex-start;
+            width: 28px;
+            height: 28px;
+            margin-top: 1px;
+            border-radius: 8px;
         }
 
         /* The genus colours used on the map (GENUS_COLORS in the editor script). */
@@ -352,9 +369,32 @@
         }
 
         /* The mangrove areas' style on the map (AREA_STYLE in the editor script). */
+        /* The AI delineation: an outlined area with corner points on the same light tile as the canopies' icon. */
         .drone-editor-layer-swatch.is-delineation {
-            background: rgba(47, 210, 127, .35);
-            border: 2px solid #1e9e62;
+            display: grid;
+            place-items: center;
+            background: var(--bg-eef3ee, #eef3ee);
+        }
+
+        .drone-editor-layer-swatch.is-delineation svg {
+            display: block;
+        }
+
+        .drone-editor-layer-swatch.is-delineation .area-fill {
+            fill: rgba(47, 210, 127, .3);
+        }
+
+        .drone-editor-layer-swatch.is-delineation .area-line {
+            fill: none;
+            stroke: var(--fg-1e9e62, #1e9e62);
+            stroke-width: 1.8;
+            stroke-linejoin: round;
+        }
+
+        .drone-editor-layer-swatch.is-delineation .area-vertex {
+            fill: #ffffff;
+            stroke: var(--fg-1e9e62, #1e9e62);
+            stroke-width: 1.2;
         }
 
         .drone-editor-layer-text {
@@ -362,6 +402,13 @@
             min-width: 0;
             display: grid;
             gap: 2px;
+        }
+
+        .drone-editor-layer-name {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
         }
 
         .drone-editor-layer-text strong {
@@ -376,25 +423,86 @@
             color: var(--fg-4c6b5d, #4c6b5d);
         }
 
+        /* How many canopies, as a small badge beside the name. */
         .drone-editor-layer-count {
-            font-weight: 600;
-            color: var(--fg-6b8a78, #6b8a78);
+            padding: 1px 8px;
+            border-radius: 999px;
+            background: var(--bg-e3f4ea, #e3f4ea);
+            color: var(--fg-14734a, #14734a);
+            font-size: 11px;
+            font-weight: 800;
         }
 
+        .drone-editor-layer-count[hidden] {
+            display: none;
+        }
+
+        /* On/off switch: green with the knob on the right when the layer is on the map. */
         .drone-editor-layer-toggle {
+            position: relative;
             flex: none;
-            padding: 6px 10px;
+            width: 42px;
+            height: 24px;
+            padding: 0;
+            border: 0;
+            border-radius: 999px;
+            background: var(--bg-c9d4cc, #c9d4cc);
+            cursor: pointer;
+            transition: background .15s ease;
         }
 
-        /* The card shows what is on: the button itself stays light ("Hide" on a green card). */
-        .drone-editor-btn.drone-editor-layer-toggle[aria-pressed="true"] {
-            background: var(--bg-ffffff, #fff);
-            border-color: #1e9e62;
-            color: var(--fg-1e9e62, #1e9e62);
+        .drone-editor-layer-toggle::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--bg-ffffff, #ffffff);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+            transition: transform .15s ease;
+        }
+
+        .drone-editor-layer-toggle[aria-checked="true"] {
+            background: #1e9e62;
+        }
+
+        .drone-editor-layer-toggle[aria-checked="true"]::after {
+            transform: translateX(18px);
+        }
+
+        .drone-editor-layer-toggle:focus-visible {
+            outline: 3px solid rgba(30, 158, 98, .35);
+            outline-offset: 2px;
+        }
+
+        .drone-editor-layer-toggle:disabled {
+            cursor: wait;
+            opacity: .6;
+        }
+
+        /* The knob stays light in dark mode too, so on/off reads at a glance. */
+        html[data-theme="dark"] .drone-editor-layer-toggle::after {
+            background: rgb(236 242 238);
+        }
+
+        /* Loading the canopies: the knob pulses. */
+        .drone-editor-layer-toggle.is-loading::after {
+            animation: droneLayerLoading .9s ease-in-out infinite alternate;
+        }
+
+        @keyframes droneLayerLoading {
+            from { opacity: 1; }
+            to { opacity: .35; }
+        }
+
+        .drone-editor-layer-toggle[hidden] {
+            display: none;
         }
 
         .drone-editor-layer .drone-editor-canopy-legend {
-            margin-top: 10px;
+            margin: 10px 0 0 40px;
             padding-top: 8px;
             border-top: 1px dashed var(--bd-d4e0d4, #d4e0d4);
         }
@@ -659,6 +767,47 @@
             background: var(--bg-fafcfa, #fafcfa);
         }
 
+        /* "Field observations": what it is for, and quick starts that add a labelled line (same as the Delineate page). */
+        .drone-editor-field-help {
+            margin: -2px 0 8px;
+            font-size: 12px;
+            line-height: 1.4;
+            color: var(--fg-5b7864, #5b7864);
+        }
+
+        .notes-prompts {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+
+        .notes-prompt {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border: 1px solid var(--bd-d4dfd4, #d4dfd4);
+            border-radius: 999px;
+            background: var(--bg-ffffff, #ffffff);
+            color: var(--fg-2f5a46, #2f5a46);
+            font: inherit;
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .notes-prompt:hover,
+        .notes-prompt:focus-visible {
+            border-color: #1e9e62;
+            background: var(--bg-edf7f2, #edf7f2);
+            color: var(--fg-1e9e62, #1e9e62);
+        }
+
+        .notes-prompt .bi {
+            font-size: 12px;
+        }
+
         .drone-editor-field-label {
             display: flex;
             align-items: center;
@@ -812,6 +961,49 @@
             font-size: 13px;
             font-weight: 700;
             color: var(--fg-182918, #182918);
+        }
+
+        .drone-editor-overlaps {
+            margin: 10px 0;
+            padding: 10px 12px;
+            font-size: 12.5px;
+            line-height: 1.4;
+            color: var(--fg-7a5310, #7a5310);
+            background: var(--bg-fff7e6, #fff7e6);
+            border: 1px solid var(--bd-f0d29a, #f0d29a);
+            border-radius: 10px;
+        }
+
+        .drone-editor-overlaps[hidden] {
+            display: none;
+        }
+
+        .drone-editor-overlaps strong {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            color: var(--fg-9a5b00, #9a5b00);
+        }
+
+        .drone-editor-overlaps p {
+            margin: 4px 0 6px;
+        }
+
+        .drone-editor-overlaps ul {
+            display: grid;
+            gap: 4px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .drone-editor-overlaps li {
+            overflow-wrap: anywhere;
+        }
+
+        .drone-editor-overlaps a {
+            font-weight: 700;
+            color: var(--fg-9a5b00, #9a5b00);
         }
 
         .drone-editor-survey-hint {
@@ -1340,10 +1532,10 @@
                         </ol>
                     @else
                         <ol>
-                            <li><strong>Check</strong> the AI's areas. For canopy pins, click <strong>Show</strong> on Mangrove classification.</li>
+                            <li><strong>Check</strong> the AI's areas. For canopy pins, turn on <strong>Mangrove classification</strong> under On the map.</li>
                             <li><strong>Fix</strong> them: <i class="bi bi-pentagon"></i> draw, <i class="bi bi-pencil"></i> edit, or click to remove.</li>
                             @if ($editor['needs_delineation'])
-                                <li><strong>Choose</strong> the genus. The <strong>AI genus suggestion</strong> helps but never picks it for you.</li>
+                                <li><strong>Choose</strong> the genus. The AI’s top genus is <strong>pre-selected</strong>; untick it if it’s wrong.</li>
                             @endif
                             <li><strong>{{ ! $editor['needs_delineation'] ? 'Confirm & apply' : ($editor['needs_expert_review'] ? 'Confirm & submit' : 'Confirm & publish') }}</strong>, or save a draft.</li>
                         </ol>
@@ -1373,27 +1565,40 @@
             <section class="drone-editor-section" aria-labelledby="droneEditorAiTitle">
                 <h2 id="droneEditorAiTitle"><span class="drone-editor-step" aria-hidden="true">1</span> Check the AI results</h2>
                 <div id="droneEditorAiStatus" class="drone-editor-ai-status" aria-live="polite"></div>
-                <div class="drone-editor-layers">
-                    {{-- AI delineation: the mangrove areas, shown / hidden on the map without removing them. Shown when the editor opens. --}}
+                {{-- The AI results as a layer list ("On the map"): each row says what it is, its colours, and has an
+                     on/off switch (renderAreasToggle / renderCanopies set aria-checked). Areas are edited on the map. --}}
+                <div class="drone-editor-layers" role="group" aria-labelledby="droneEditorLayersTitle">
+                    <div class="drone-editor-layers-title" id="droneEditorLayersTitle"><i class="bi bi-layers" aria-hidden="true"></i> On the map</div>
+                    {{-- AI delineation: the mangrove areas, shown / hidden on the map without removing them. On when the editor opens. --}}
                     <div class="drone-editor-layer" id="droneEditorAreasCard" hidden>
                         <div class="drone-editor-layer-head">
-                            <span class="drone-editor-layer-swatch is-delineation" aria-hidden="true"></span>
+                            {{-- An outlined mangrove area with its corner points, in the map's area style (AREA_STYLE). --}}
+                            <span class="drone-editor-layer-swatch is-delineation" aria-hidden="true">
+                                <svg viewBox="0 0 28 28" width="28" height="28" focusable="false">
+                                    <path class="area-fill" d="M6.5 10 14 5.5 22.5 9.5 20.5 21.5 8 20.5Z" />
+                                    <path class="area-line" d="M6.5 10 14 5.5 22.5 9.5 20.5 21.5 8 20.5Z" />
+                                    <g class="area-vertex">
+                                        <circle cx="6.5" cy="10" r="2" /><circle cx="14" cy="5.5" r="2" /><circle cx="22.5" cy="9.5" r="2" />
+                                        <circle cx="20.5" cy="21.5" r="2" /><circle cx="8" cy="20.5" r="2" />
+                                    </g>
+                                </svg>
+                            </span>
                             <div class="drone-editor-layer-text">
-                                <strong>AI delineation</strong>
+                                <strong id="droneEditorAreasLabel">AI delineation</strong>
                                 <small>The green outline: your mangrove areas.{{ $editor['read_only'] ? '' : ' Shown while you edit it.' }}</small>
                             </div>
-                            <button type="button" class="drone-editor-btn drone-editor-layer-toggle" id="droneEditorAreasToggle" aria-pressed="true" hidden><i class="bi bi-eye-slash"></i> Hide</button>
+                            <button type="button" class="drone-editor-layer-toggle" id="droneEditorAreasToggle" role="switch" aria-checked="true" aria-pressed="true" aria-labelledby="droneEditorAreasLabel" hidden></button>
                         </div>
                     </div>
-                    {{-- Mangrove classification: every canopy the canopy model found (canopies_url), coloured by genus. Off until the owner clicks Show. --}}
+                    {{-- Mangrove classification: every canopy the canopy model found (canopies_url), coloured by genus. Off until the owner turns it on. --}}
                     <div class="drone-editor-layer" id="droneEditorCanopyCard" hidden>
                         <div class="drone-editor-layer-head">
                             <span class="drone-editor-layer-swatch is-classification" aria-hidden="true"></span>
                             <div class="drone-editor-layer-text">
-                                <strong>Mangrove classification <span class="drone-editor-layer-count" id="droneEditorCanopyCount"></span></strong>
+                                <span class="drone-editor-layer-name"><strong id="droneEditorCanopyLabel">Mangrove classification</strong> <span class="drone-editor-layer-count" id="droneEditorCanopyCount" hidden></span></span>
                                 <small>Tree canopies, coloured by genus. {{ $editor['read_only'] ? 'Click one for details.' : 'Click one to view or remove it.' }}</small>
                             </div>
-                            <button type="button" class="drone-editor-btn drone-editor-layer-toggle" id="droneEditorCanopyToggle" aria-pressed="false" hidden><i class="bi bi-eye"></i> Show</button>
+                            <button type="button" class="drone-editor-layer-toggle" id="droneEditorCanopyToggle" role="switch" aria-checked="false" aria-pressed="false" aria-labelledby="droneEditorCanopyLabel" hidden></button>
                         </div>
                         <div class="drone-editor-canopy-legend" id="droneEditorCanopyLegend" aria-live="polite" hidden></div>
                     </div>
@@ -1423,6 +1628,8 @@
                         <p class="drone-editor-hint drone-editor-survey-hint">These areas overlap an area already on the map. Is this a re-survey of it?</p>
                         <div class="drone-editor-survey-options" id="droneEditorSurveyOf"></div>
                     </div>
+                    {{-- Pending delineations these areas overlap (DelineationReassessment::pendingOverlapsFor): a warning only. --}}
+                    <div class="drone-editor-overlaps" id="droneEditorOverlaps" role="note" aria-live="polite" hidden></div>
                     <label class="drone-editor-field">
                         <span class="drone-editor-field-label"><i class="bi bi-tag-fill" aria-hidden="true"></i> Name</span>
                         <input type="text" id="droneEditorDelineationName" maxlength="191" value="{{ $layer->name }}">
@@ -1432,15 +1639,17 @@
                         {{-- Filled from segmentation_stats.genus_suggestion by the editor script. --}}
                         <div class="drone-editor-genus-suggestion" id="droneEditorGenusSuggestion" aria-live="polite" hidden></div>
                         @include('partials.genus-info')
-                        <div class="drone-editor-genera" id="droneEditorGenera">
+                        {{-- Main genera first; the rest behind "More genera" (partials.genus-more). --}}
+                        <div class="drone-editor-genera genus-grid" id="droneEditorGenera" data-genus-picker>
                             @foreach (\App\Support\MangroveGenera::INFO as $genus => $genusInfo)
-                                <span class="genus-pick">
+                                <span class="genus-pick {{ ($genusInfo['more'] ?? false) ? 'is-more' : '' }}">
                                     <button type="button" class="drone-editor-genus" data-genus="{{ $genus }}" aria-pressed="false">
-                                        <i class="bi bi-plus" aria-hidden="true"></i> {{ $genus }} <small>({{ $genusInfo['local'] }})</small>
+                                        <i class="bi bi-plus" aria-hidden="true"></i> {{ $genus }}@if ($genusInfo['local']) <small>({{ $genusInfo['local'] }})</small>@endif
                                     </button>
                                     <button type="button" class="genus-info-btn" data-genus-info="{{ $genus }}" aria-label="What does {{ $genus }} look like?" title="What does it look like?"><i class="bi bi-info-circle"></i></button>
                                 </span>
                             @endforeach
+                            @include('partials.genus-more', ['count' => \App\Support\MangroveGenera::moreCount()])
                         </div>
                         <div id="droneEditorGenusInfo" hidden style="margin:-2px 0 8px;"></div>
                         <script>GenusInfo.bindInfoButtons(document.getElementById('droneEditorGenera'), document.getElementById('droneEditorGenusInfo'));</script>
@@ -1452,15 +1661,26 @@
                         </div>
                         <div class="drone-editor-selected-genera" id="droneEditorSelectedGenera" aria-live="polite"></div>
                     </div>
-                    <label class="drone-editor-field">
-                        <span class="drone-editor-field-label"><i class="bi bi-chat-left-text-fill" aria-hidden="true"></i> Notes <em>optional</em></span>
-                        <textarea id="droneEditorDelineationNotes" rows="3" maxlength="5000" placeholder="Anything the reviewer should know"></textarea>
-                    </label>
+                    {{-- Optional. Saved as the delineation's notes; shown as "Field observations" (like the Delineate page)
+                         so people know what it is for. The quick starts each add a labelled line to fill in. --}}
+                    <div class="drone-editor-field">
+                        <label class="drone-editor-field-label" for="droneEditorDelineationNotes"><i class="bi bi-binoculars-fill" aria-hidden="true"></i> Field observations <em>optional</em></label>
+                        <p class="drone-editor-field-help" id="droneEditorNotesHelp">What you saw on the ground or in the imagery. It helps the expert check this survey.</p>
+                        <div class="notes-prompts" role="group" aria-label="Add a line about">
+                            <button type="button" class="notes-prompt" data-notes-prompt="Flown"><i class="bi bi-calendar-event" aria-hidden="true"></i> When it was flown</button>
+                            <button type="button" class="notes-prompt" data-notes-prompt="Tree condition"><i class="bi bi-tree" aria-hidden="true"></i> Tree condition</button>
+                            <button type="button" class="notes-prompt" data-notes-prompt="Threats seen"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Threats seen</button>
+                        </div>
+                        <textarea id="droneEditorDelineationNotes" rows="3" maxlength="5000" aria-describedby="droneEditorNotesHelp"
+                            placeholder="e.g. Flown 12 Nov at low tide. Dense Rhizophora along the channel; cleared patch near the fishponds in the north."></textarea>
+                    </div>
                 </section>
             @elseif ($submitted = $editor['submitted_delineation'])
                 {{-- Already submitted: what was sent, read-only. It is edited on the map like any delineation. --}}
                 <section class="drone-editor-section" aria-labelledby="droneEditorSubmittedTitle">
                     <h2 id="droneEditorSubmittedTitle"><span class="drone-editor-step" aria-hidden="true">2</span> Submitted delineation</h2>
+                    {{-- Pending delineations these areas overlap (DelineationReassessment::pendingOverlapsFor): a warning only. --}}
+                    <div class="drone-editor-overlaps" id="droneEditorOverlaps" role="note" aria-live="polite" hidden></div>
                     <dl class="drone-editor-summary">
                         <div>
                             <dt>Name</dt>
@@ -1527,11 +1747,11 @@
                             </dd>
                         </div>
                         <div>
-                            <dt>Notes</dt>
+                            <dt>Field observations</dt>
                             <dd class="drone-editor-summary-notes">{{ $submitted['notes'] ?: '—' }}</dd>
                         </div>
                     </dl>
-                    <p class="drone-editor-hint">Edit the genus or notes on the Delineate page.</p>
+                    <p class="drone-editor-hint">Edit the genus or field observations on the Delineate page.</p>
                     <a href="{{ $submitted['url'] }}" class="drone-editor-btn drone-editor-link-btn"><i class="bi bi-geo-alt"></i> Open delineation</a>
                 </section>
             @endif

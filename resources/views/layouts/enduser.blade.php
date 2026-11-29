@@ -292,8 +292,9 @@
             border-right: 1px solid var(--bd-e0e8e0, #e0e8e0);
             display: flex;
             flex-direction: column;
-            overflow-y: auto;
-            padding: 20px 0;
+            /* The links scroll inside .sidebar-nav; the profile and logout (.sidebar-footer) stay at the bottom. */
+            overflow: hidden;
+            padding: 0;
         }
 
         .sidebar-section {
@@ -636,6 +637,8 @@
     <div class="container">
         <!-- End User Sidebar -->
         <aside class="sidebar">
+            {{-- Links scroll here; the footer below (install, version, profile, logout) always stays in view. --}}
+            <div class="sidebar-nav">
             <div class="sidebar-section">
                 <div class="sidebar-title">MAIN</div>
                 @if (auth()->user()->isAdmin())
@@ -724,6 +727,9 @@
                 </button>
                 @endunless
             </div>
+            </div>
+
+            <div class="sidebar-footer">
             @php($currentUser = auth()->user())
             @include('partials.install-app')
             <div class="sidebar-version">Version {{ config('app.version') }}</div>
@@ -748,6 +754,7 @@
                         <i class="bi bi-box-arrow-right"></i>
                     </button>
                 </form>
+            </div>
             </div>
         </aside>
 

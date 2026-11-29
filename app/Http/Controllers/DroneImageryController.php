@@ -496,13 +496,21 @@ class DroneImageryController extends Controller
             });
     }
 
-    /** Effective files-per-batch limit: the app setting, capped by PHP's max_file_uploads. */
+    /**
+     * GeoTIFFs per batch (DRONE_MAX_UPLOAD_FILES). The Drone Upload page sends each file in chunks of its own
+     * requests, so PHP's max_file_uploads does not cap it; only the one-request store() is (maxSingleRequestFiles).
+     */
     public static function maxUploadFiles(): int
     {
-        $phpLimit = (int) ini_get('max_file_uploads');
-        $appLimit = max(1, (int) config('gdal.max_upload_files', 100));
+        return max(1, (int) config('gdal.max_upload_files', 100));
+    }
 
-        return $phpLimit > 0 ? min($appLimit, $phpLimit) : $appLimit;
+    /** store() posts every file in one request, so PHP's max_file_uploads caps it too. */
+    public static function maxSingleRequestFiles(): int
+    {
+        $phpLimit = (int) ini_get('max_file_uploads');
+
+        return $phpLimit > 0 ? min(self::maxUploadFiles(), $phpLimit) : self::maxUploadFiles();
     }
 
     /** Drone photos (JPG/PNG) per upload. Chunked uploads only, so PHP's max_file_uploads does not cap it. */
@@ -515,7 +523,7 @@ class DroneImageryController extends Controller
     {
         $validated = $request->validate([
             'name' => ['nullable', 'string', 'max:120'],
-            'files' => ['required', 'array', 'min:1', 'max:'.self::maxUploadFiles()],
+            'files' => ['required', 'array', 'min:1', 'max:'.self::maxSingleRequestFiles()],
             'files.*' => ['required', 'file', 'extensions:tif,tiff', 'max:1048576'],
         ]);
 
@@ -695,6 +703,8 @@ class DroneImageryController extends Controller
                 'location' => self::needsDelineation($layer) ? $this->areasLocation($layer) : null,
                 // Approved areas the survey overlaps, offered as "Re-survey of …" (refreshed when the areas are saved).
                 'reassessment_candidates' => self::needsDelineation($layer) ? $this->reassessmentCandidates($layer) : [],
+                // Pending delineations the areas overlap (e.g. drawn by hand before the flight): a warning only.
+                'pending_overlaps' => $layer->isApproved() ? [] : $this->pendingOverlaps($layer, $viewer),
                 // After submitting: what was submitted, shown read-only in the panel.
                 'submitted_delineation' => $this->submittedDelineationSummary($layer, $viewer),
                 'needs_expert_review' => ! $viewer->isExpert(),
@@ -931,6 +941,20 @@ class DroneImageryController extends Controller
         $areas = array_slice(DroneImageryDelineationPublisher::areasOf($layer), 0, DroneImageryDelineationPublisher::MAX_AREAS);
 
         return app(DelineationReassessment::class)->candidatesFor($areas);
+    }
+
+    /**
+     * Pending delineations the layer's saved areas overlap, other than its own submitted one
+     * (see DelineationReassessment::pendingOverlapsFor).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function pendingOverlaps(DroneImageryLayer $layer, User $viewer): array
+    {
+        $areas = array_slice(DroneImageryDelineationPublisher::areasOf($layer), 0, DroneImageryDelineationPublisher::MAX_AREAS);
+        $own = Delineation::query()->where('drone_imagery_layer_id', $layer->id)->pluck('id')->all();
+
+        return app(DelineationReassessment::class)->pendingOverlapsFor($areas, $viewer, $own);
     }
 
     private function isReassessmentCandidate(DroneImageryLayer $layer, int $delineationId): bool
@@ -1233,6 +1257,7 @@ class DroneImageryController extends Controller
             // The corrected areas may sit in another barangay: refresh the panel's location.
             'location' => self::needsDelineation($layer) ? $this->areasLocation($layer) : null,
             'reassessment_candidates' => self::needsDelineation($layer) ? $this->reassessmentCandidates($layer) : [],
+            'pending_overlaps' => $layer->isApproved() ? [] : $this->pendingOverlaps($layer, $request->user()),
         ]);
     }
 

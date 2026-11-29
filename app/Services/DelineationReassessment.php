@@ -23,6 +23,15 @@ class DelineationReassessment
     /** Grid samples per side when measuring how much of a survey lies inside an area. */
     private const SAMPLES_PER_SIDE = 60;
 
+    /** Most overlapping delineations listed in a warning. */
+    public const MAX_OVERLAPS = 5;
+
+    /** Smaller shared areas are left out (500 m²): neighbouring outlines drawn by hand often touch a little. */
+    public const MIN_OVERLAP_HA = 0.05;
+
+    /** @var array<int, array<string, mixed>>|null see overlapPool */
+    private ?array $overlapPool = null;
+
     public function __construct(private DelineationObservationRecorder $observations) {}
 
     /**
@@ -72,6 +81,121 @@ class DelineationReassessment
             ->filter()
             ->sortByDesc('overlap_percent')
             ->take(self::MAX_CANDIDATES)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Pending delineations (not reviewed yet) the areas overlap, so a drone survey over areas someone already
+     * drew is caught before both are approved and the hectares counted twice. Re-surveys can only target approved
+     * areas (candidatesFor), so these are offered nothing but a warning. Experts see every resident's; others
+     * only their own.
+     *
+     * @param  array<int, array{type?: string, coords: array}>  $areas  coords in [lat, lng]
+     * @param  array<int, int>  $excludeIds  e.g. the survey's own submitted delineation
+     * @return array<int, array<string, mixed>> see overlapRows
+     */
+    public function pendingOverlapsFor(array $areas, User $viewer, array $excludeIds = []): array
+    {
+        return $this->overlapRows($areas, $viewer, fn (Delineation $other) => ! $other->is_approved
+            && ! in_array($other->id, $excludeIds, true));
+    }
+
+    /**
+     * Other delineations (pending or approved) a pending delineation overlaps, for the expert's review panel.
+     * Its own re-survey link is left out: that overlap is intended.
+     *
+     * @return array<int, array<string, mixed>> see overlapRows
+     */
+    public function overlapsOf(Delineation $delineation, User $viewer): array
+    {
+        return $this->overlapRows($delineation->features ?? [], $viewer, fn (Delineation $other) => $other->id !== $delineation->id
+            && $other->id !== $delineation->reassesses_delineation_id
+            && $other->reassesses_delineation_id !== $delineation->id);
+    }
+
+    /**
+     * Non-rejected delineations (applied re-surveys left out, as on the map) that share at least
+     * MIN_OVERLAP_HA with the areas, biggest overlap first.
+     *
+     * @param  callable(Delineation): bool  $accept
+     * @return array<int, array{id: int, name: string, location: ?string, area_ha: float, overlap_ha: float, overlap_percent: float, status: string, source: string, mapped_by: ?string, own: bool}>
+     */
+    private function overlapRows(array $areas, User $viewer, callable $accept): array
+    {
+        $rings = self::rings($areas);
+        if ($rings === []) {
+            return [];
+        }
+        $box = self::boundingBox($rings);
+
+        return collect($this->overlapPool())
+            ->filter(fn (array $entry) => self::boxesOverlap($box, $entry['box'])
+                && $accept($entry['model'])
+                && self::visibleTo($entry['model'], $viewer))
+            ->map(function (array $entry) use ($rings, $viewer) {
+                /** @var Delineation $other */
+                $other = $entry['model'];
+                $share = self::shareInside($entry['rings'], $rings); // of the other area, inside these areas
+                $overlapHa = $share * $entry['area_ha'];
+                if ($overlapHa < self::MIN_OVERLAP_HA) {
+                    return null;
+                }
+
+                return [
+                    'id' => $other->id,
+                    'name' => $other->name ?: "Delineation {$other->id}",
+                    'location' => implode('; ', ApprovedCoverageStats::barangayNames($other->features ?? [])) ?: null,
+                    'area_ha' => round($entry['area_ha'], 2),
+                    'overlap_ha' => round($overlapHa, 2),
+                    'overlap_percent' => round($share * 100, 1),
+                    'status' => $other->is_approved ? 'approved' : 'pending',
+                    'source' => $other->sourceLabel(),
+                    'mapped_by' => $other->user?->name,
+                    'own' => $other->user_id === $viewer->id,
+                ];
+            })
+            ->filter()
+            ->sortByDesc('overlap_ha')
+            ->take(self::MAX_OVERLAPS)
+            ->values()
+            ->all();
+    }
+
+    /** Approved areas anyone may see; pending ones only their owner and experts (residents' and their own). */
+    private static function visibleTo(Delineation $delineation, User $viewer): bool
+    {
+        if ($delineation->is_approved || $delineation->user_id === $viewer->id) {
+            return true;
+        }
+
+        return $viewer->isExpert() && $delineation->user?->role === User::ROLE_RESIDENT;
+    }
+
+    /**
+     * Every non-rejected delineation with its rings, box and hectares, loaded once per instance: the map payload
+     * asks for each pending delineation it sends.
+     *
+     * @return array<int, array{model: Delineation, rings: array, box: array, area_ha: float}>
+     */
+    private function overlapPool(): array
+    {
+        return $this->overlapPool ??= Delineation::query()
+            ->where('is_rejected', false)
+            ->withoutAppliedReassessments()
+            ->with('user:id,name,role')
+            ->get(['id', 'user_id', 'name', 'features', 'source', 'drone_imagery_layer_id', 'reassesses_delineation_id', 'is_approved', 'is_rejected'])
+            ->map(function (Delineation $delineation) {
+                $rings = self::rings($delineation->features ?? []);
+
+                return $rings === [] ? null : [
+                    'model' => $delineation,
+                    'rings' => $rings,
+                    'box' => self::boundingBox($rings),
+                    'area_ha' => ApprovedCoverageStats::areaHectares($delineation->features ?? []),
+                ];
+            })
+            ->filter()
             ->values()
             ->all();
     }

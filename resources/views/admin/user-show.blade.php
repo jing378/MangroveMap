@@ -10,7 +10,9 @@
         <div class="section-title-with-actions">
             <div><i class="bi bi-person-badge"></i> {{ $user->name }}</div>
             <div class="section-actions">
+                @if (\App\Services\AdminActions::canManageUser(auth()->user(), $user))
                 <a href="{{ route('admin.users.edit', $user) }}" class="btn-primary"><i class="bi bi-pencil"></i> Edit</a>
+                @endif
                 <a href="{{ route('admin.users') }}" class="btn-secondary"><i class="bi bi-arrow-left"></i> Back</a>
             </div>
         </div>

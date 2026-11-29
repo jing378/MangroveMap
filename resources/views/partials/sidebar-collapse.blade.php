@@ -34,6 +34,74 @@
         color: var(--fg-1e9e62, #1e9e62);
     }
 
+    /* Sidebar layout (both layouts): the links scroll, the footer with the profile and logout never does. */
+    .sidebar-nav {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 20px 0 8px;
+    }
+
+    .sidebar-footer {
+        flex: 0 0 auto;
+        display: flex;
+        flex-direction: column;
+        padding: 6px 0 16px;
+        background: var(--bg-ffffff, #ffffff);
+        box-shadow: 0 -6px 12px -10px rgba(26, 46, 26, 0.35);
+    }
+
+    .sidebar-footer .sidebar-install-section {
+        margin-top: 0;
+    }
+
+    .sidebar-footer .sidebar-version {
+        margin-top: 0;
+    }
+
+    .sidebar-footer .sidebar-profile-footer {
+        margin-top: 0;
+    }
+
+    /* Short screens (small laptops, a browser window not maximised, phones held sideways): a slimmer
+       footer so more links fit above it. */
+    @media (max-height: 640px) {
+        .sidebar-nav {
+            padding-top: 12px;
+        }
+
+        .sidebar-nav .sidebar-section {
+            margin-bottom: 12px;
+        }
+
+        .sidebar-footer {
+            padding-bottom: 8px;
+        }
+
+        .sidebar-footer .sidebar-version,
+        .sidebar-footer .sidebar-install-text small,
+        .sidebar-footer .sidebar-profile-email {
+            display: none;
+        }
+
+        .sidebar-footer .sidebar-profile-footer {
+            padding-top: 8px;
+        }
+
+        .sidebar-footer .sidebar-profile-link {
+            padding: 4px 8px;
+        }
+
+        .sidebar-footer .sidebar-profile-avatar {
+            width: 32px;
+            height: 32px;
+            flex-basis: 32px;
+            font-size: 13px;
+        }
+    }
+
     @media (min-width: 769px) {
         .sidebar-collapse-btn {
             display: inline-flex;
@@ -100,8 +168,7 @@
         }
 
         html[data-sidebar="collapsed"] .sidebar-profile-footer {
-            /* The version line above it is hidden, so the footer keeps itself at the bottom. */
-            margin-top: auto;
+            margin-top: 0;
             flex-direction: column;
             gap: 4px;
             padding: 12px 0 0;

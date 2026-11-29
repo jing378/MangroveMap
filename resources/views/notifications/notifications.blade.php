@@ -1,7 +1,7 @@
 @php
 $currentUser = auth()->user();
 $layoutToUse = 'layouts.enduser';
-if ($currentUser && $currentUser->role === 'admin') {
+if ($currentUser && $currentUser->isAdmin()) {
     $layoutToUse = 'layouts.admin';
 }
 @endphp
@@ -474,7 +474,7 @@ if ($currentUser && $currentUser->role === 'admin') {
                 @endif
             </div>
         </div>
-        <p class="notifications-description">{{ $currentUser?->role === 'admin'
+        <p class="notifications-description">{{ $currentUser?->isAdmin()
             ? 'Updates that need your attention in MangroveMap. New ones are highlighted until you read them.'
             : 'Updates about your delineations, expert reviews and drone uploads. New ones are highlighted until you read them.' }}</p>
     </div>

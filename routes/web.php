@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ActivityLogController;
+use App\Http\Controllers\AdminActionRequestController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminReminderController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
@@ -22,6 +23,8 @@ use App\Http\Controllers\PlantingRecommendationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\PushSubscriptionController;
+use App\Http\Controllers\SuperAdminConsoleController;
+use App\Http\Controllers\SystemStatusController;
 use App\Http\Controllers\TileExplorerController;
 use App\Models\User;
 use Illuminate\Auth\Events\Verified;
@@ -429,5 +432,26 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/feedback/{feedback}/screenshot', [FeedbackController::class, 'screenshot'])
             ->whereNumber('feedback')
             ->name('admin.feedback.screenshot');
+        // Approvals: regular admins' deletions, role changes and AI model changes wait here for a super admin
+        // (App\Services\AdminActions). Everyone with admin access sees it; only super admins decide.
+        Route::get('/approvals', [AdminActionRequestController::class, 'index'])->name('admin.approvals.index');
+        Route::post('/approvals/{actionRequest}/approve', [AdminActionRequestController::class, 'approve'])
+            ->middleware('super_admin')
+            ->whereNumber('actionRequest')
+            ->name('admin.approvals.approve');
+        Route::post('/approvals/{actionRequest}/reject', [AdminActionRequestController::class, 'reject'])
+            ->middleware('super_admin')
+            ->whereNumber('actionRequest')
+            ->name('admin.approvals.reject');
+        Route::post('/approvals/{actionRequest}/cancel', [AdminActionRequestController::class, 'cancel'])
+            ->whereNumber('actionRequest')
+            ->name('admin.approvals.cancel');
+    });
+
+    // Super admin pages, under their own /super-admin URLs (the shared admin pages stay under /admin).
+    // admin.dashboard sends super admins to their console.
+    Route::middleware(['admin', 'super_admin'])->prefix('super-admin')->group(function () {
+        Route::get('/console', [SuperAdminConsoleController::class, 'index'])->name('super-admin.console');
+        Route::get('/system', [SystemStatusController::class, 'index'])->name('super-admin.system');
     });
 });

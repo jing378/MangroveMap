@@ -798,7 +798,7 @@
                 Press <kbd>Esc</kbd> to cancel. <i class="bi bi-arrow-counterclockwise"></i> Undo and <i class="bi bi-arrow-clockwise"></i> Redo fix mistakes.</li>
             <li>In the side panel, choose the <strong>Mangrove Genus Present</strong>, for example Rhizophora (Bakawan) or Avicennia (Bungalon).
                 For another genus, type it and press <kbd>Enter</kbd>.</li>
-            <li>Add <strong>Notes</strong>: what you saw, when you visited, and the condition of the trees.</li>
+            <li>Optionally, add <strong>Field observations</strong> for the expert: when you visited, the condition of the trees, and any threats you saw (cutting, dumping, new fishponds). The buttons above the box start each line for you.</li>
             <li>Click <strong>Save delineation</strong>. The location is filled in automatically and experts are notified.</li>
         </ol>
         <div class="guide-tip"><i class="bi bi-file-earmark-arrow-up"></i><strong>Already mapped it in QGIS or ArcGIS?</strong> Click
@@ -876,15 +876,15 @@
                     <li>Click an area to remove it if it isn't mangrove, for example coconut trees or shadows.</li>
                 </ul>
             </li>
-            <li><strong>Mangrove classification</strong> is optional: click <strong>Show</strong> on its card to see each tree canopy the AI found as a pin, coloured by genus. Click a pin to see it or remove it, and <strong>Hide</strong> to turn it off again. <strong>Re-run genus detection</strong> runs it again without touching your areas.</li>
+            <li><strong>Mangrove classification</strong> is optional: turn on its switch under <em>On the map</em> to see each tree canopy the AI found as a pin, coloured by genus. Click a pin to see it or remove it, and turn the switch off to hide them again. <strong>Re-run genus detection</strong> runs it again without touching your areas.</li>
         </ol>
 
         <h3>Add the details and confirm</h3>
         <ol class="guide-steps">
             <li>The <strong>Location</strong> is set automatically. Change the <strong>Name</strong> if you like.</li>
             <li>Choose the <strong>Mangrove Genus Present</strong> (required). The <em>AI genus suggestion</em> lists how likely each genus is and marks
-                each one <em>Confident</em> or <em>Low confidence</em>. It updates as you edit the areas, but it never picks a genus for you.</li>
-            <li>Add <strong>Notes</strong> for the reviewer if needed.</li>
+                each one <em>Confident</em> or <em>Low confidence</em>. Its <em>Confident</em> genera (or, if none, the most likely one) are already selected when you open the editor; check them against the imagery and untick any that are wrong. It updates as you edit the areas.</li>
+            <li>Optionally, add <strong>Field observations</strong> for the reviewer: when it was flown, the condition of the trees, and any threats you saw.</li>
             <li>Click <strong>Save draft</strong> to finish later, or
                 <strong>{{ $isExpert ? 'Confirm & publish' : 'Confirm & submit for review' }}</strong> when you're done.</li>
         </ol>

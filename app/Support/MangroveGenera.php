@@ -17,6 +17,9 @@ class MangroveGenera
      * their own. Photos are Wikimedia Commons (own `credit` + `source`) under public/images/genera/species/ (240 px
      * copies in thumbs/), or, where Commons had none, the field guide's (SPECIES_CREDIT).
      *
+     * `more`: listed behind "More genera" in the pickers (the main seven are always shown). Genera and local names
+     * follow J. H. Primavera's Field Guide to Philippine Mangroves; a genus photo from the guide has no `source`.
+     *
      * @var array<string, array{local: string, about: string, color: string, image: string, credit: string, source: string, species: list<array{name: string, local: string, note: string, image: string, credit?: string, source?: string, leaves?: array<string, string>, roots?: array<string, string>}>, roots?: array<string, string>}>
      */
     public const INFO = [
@@ -219,6 +222,239 @@ class MangroveGenera
                 ],
             ],
         ],
+        'Acanthus' => [
+            'local' => 'Lagiwliw',
+            'about' => 'A low, spiny shrub (sea holly) with holly-like leaves and spikes of flowers, on muddy banks under taller mangroves.',
+            'color' => '#7c5cbf',
+            'more' => true,
+            'image' => 'images/genera/acanthus.jpg',
+            'credit' => 'Photo: Vengolis, CC BY-SA 4.0',
+            'source' => 'https://commons.wikimedia.org/wiki/File:Acanthus_ilicifolius_09382.JPG',
+            'species' => [
+                [
+                    'name' => 'Acanthus ebracteatus', 'local' => 'lagiwliw, ragoyroy',
+                    'note' => 'Spiny, holly-like leaves and white flowers.',
+                    'image' => 'images/genera/species/acanthus-ebracteatus-tree.jpg', 'credit' => 'Photo: Renjusplace, CC BY-SA 4.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Sea_holly,_Holly_Mangrove_(Acanthus_ebracteatus).jpeg',
+                    'leaves' => ['note' => 'White flowers on a spike above the spiny leaves.', 'image' => 'images/genera/species/acanthus-ebracteatus-leaves.jpg', 'credit' => 'Photo: Raffi Kojian, CC BY-SA 3.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Acanthus_ebracteatus.jpg'],
+                ],
+                [
+                    'name' => 'Acanthus ilicifolius', 'local' => 'lagiwliw, ragoyroy',
+                    'note' => 'Spiny shrub with pale blue to purple flowers.',
+                    'image' => 'images/genera/species/acanthus-ilicifolius-tree.jpg', 'credit' => 'Photo: Vengolis, CC BY-SA 4.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Acanthus_ilicifolius_09392.jpg',
+                    'leaves' => ['note' => 'Holly-like leaves with sharp spines along the edge.', 'image' => 'images/genera/species/acanthus-ilicifolius-leaves.jpg', 'credit' => 'Photo: Krzysztof Ziarnek, Kenraiz, CC BY-SA 4.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Acanthus_ilicifolius_kz01.jpg'],
+                ],
+                [
+                    'name' => 'Acanthus volubilis', 'local' => 'lagiwliw, ragoyroy',
+                    'note' => 'A twining shrub with white flowers; its leaves have no spines.',
+                    'image' => 'images/genera/species/acanthus-volubilis-tree.jpg',
+                    'leaves' => ['note' => 'Smooth-edged leaf, without the spines of the other two.', 'image' => 'images/genera/species/acanthus-volubilis-leaves.jpg'],
+                ],
+            ],
+        ],
+        'Acrostichum' => [
+            'local' => 'Palaypay',
+            'about' => 'A large fern (mangrove fern), not a tree. Grows in thick clumps on higher, firmer ground and in clearings.',
+            'color' => '#4f9d2d',
+            'more' => true,
+            'image' => 'images/genera/acrostichum.jpg',
+            'credit' => 'Photo: Hans Hillewaert, CC BY-SA 3.0',
+            'source' => 'https://commons.wikimedia.org/wiki/File:Acrostichum_aureum_(Rio_Suarez).jpg',
+            'species' => [
+                [
+                    'name' => 'Acrostichum aureum', 'local' => 'palaypay',
+                    'note' => 'Tall fern whose frond tips are blunt.',
+                    'image' => 'images/genera/species/acrostichum-aureum-tree.jpg', 'credit' => 'Photo: Dinesh Valke from Thane, India, CC BY-SA 2.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Acrostichum_aureum_(5506832086).jpg',
+                    'leaves' => ['note' => 'Leathery fronds; the fertile tips turn rusty brown with spores.', 'image' => 'images/genera/species/acrostichum-aureum-leaves.jpg', 'credit' => 'Photo: Vengolis, CC BY-SA 3.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Golden_Leather_Fern.jpg'],
+                ],
+                [
+                    'name' => 'Acrostichum speciosum', 'local' => 'palaypay',
+                    'note' => 'Smaller fern whose frond tips are long and pointed.',
+                    'image' => 'images/genera/species/acrostichum-speciosum-tree.jpg', 'credit' => 'Photo: Steve Fitzgerald, CC BY-SA 4.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Acrostichum-speciosum-SF25245-01.jpg',
+                    'leaves' => ['note' => 'Narrow fronds ending in a pointed tip.', 'image' => 'images/genera/species/acrostichum-speciosum-leaves.jpg', 'credit' => 'Photo: Steve Fitzgerald, CC BY-SA 4.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Acrostichum-speciosum-SF22217-02.jpg'],
+                ],
+            ],
+        ],
+        'Aegiceras' => [
+            'local' => 'Saging-saging',
+            'about' => 'A shrub or small tree with rounded leaves and fruits shaped like tiny bananas or horns.',
+            'color' => '#d1497a',
+            'more' => true,
+            'image' => 'images/genera/aegiceras.jpg',
+            'credit' => 'Photo: Vengolis, CC BY-SA 4.0',
+            'source' => 'https://commons.wikimedia.org/wiki/File:Aegiceras_corniculatum_07666.JPG',
+            'species' => [
+                [
+                    'name' => 'Aegiceras corniculatum', 'local' => 'saging-saging, tinduk-tindukan',
+                    'note' => 'Shrub with rounded leaves; its fruits are curved like small horns.',
+                    'image' => 'images/genera/species/aegiceras-corniculatum-tree.jpg', 'credit' => 'Photo: Vengolis, CC BY-SA 4.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Aegiceras_corniculatum_07712.jpg',
+                    'leaves' => ['note' => 'Curved, horn-shaped fruits hang in clusters.', 'image' => 'images/genera/species/aegiceras-corniculatum-leaves.jpg', 'credit' => 'Photo: Vengolis, CC BY-SA 4.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Aegiceras_corniculatum_07681.JPG'],
+                ],
+                [
+                    'name' => 'Aegiceras floridum', 'local' => 'saging-saging, tinduk-tindukan',
+                    'note' => 'Like A. corniculatum, but its fruits are straight.',
+                    'image' => 'images/genera/species/aegiceras-floridum-tree.jpg',
+                ],
+            ],
+        ],
+        'Brownlowia' => [
+            'local' => 'Maragomon',
+            'about' => 'A scrambling shrub with long, narrow leaves, along muddy river banks, often beside nipa.',
+            'color' => '#a0522d',
+            'more' => true,
+            'image' => 'images/genera/brownlowia.jpg',
+            'credit' => 'Photo: J. H. Primavera, Field Guide to Philippine Mangroves',
+            'source' => '',
+            'species' => [
+                [
+                    'name' => 'Brownlowia tersa', 'local' => 'maragomon',
+                    'note' => 'Scrambling shrub on muddy river banks, often among nipa palms.',
+                    'image' => 'images/genera/species/brownlowia-tersa-tree.jpg',
+                ],
+            ],
+        ],
+        'Camptostemon' => [
+            'local' => 'Gapas-gapas',
+            'about' => 'A tree with thick, glossy, rounded leaves and roots that spread from the trunk base. Rare.',
+            'color' => '#5d6d7e',
+            'more' => true,
+            'image' => 'images/genera/camptostemon.jpg',
+            'credit' => 'Photo: J. H. Primavera, Field Guide to Philippine Mangroves',
+            'source' => '',
+            'species' => [
+                [
+                    'name' => 'Camptostemon philippinensis', 'local' => 'gapas-gapas',
+                    'note' => 'Tree with glossy leaves and spreading roots; rare and endangered.',
+                    'image' => 'images/genera/species/camptostemon-philippinensis-tree.jpg',
+                ],
+            ],
+        ],
+        'Excoecaria' => [
+            'local' => 'Lipata',
+            'about' => 'A tree whose milky sap burns the skin and eyes ("blind-your-eye"). Leaves turn red-orange before falling.',
+            'color' => '#c9a400',
+            'more' => true,
+            'image' => 'images/genera/excoecaria.jpg',
+            'credit' => 'Photo: Vengolis, CC BY-SA 4.0',
+            'source' => 'https://commons.wikimedia.org/wiki/File:Blind-your-eye_mangrove_02007.jpg',
+            'species' => [
+                [
+                    'name' => 'Excoecaria agallocha', 'local' => 'lipata, buta-buta',
+                    'note' => 'Tree with milky, irritating sap: keep it away from the eyes.',
+                    'image' => 'images/genera/species/excoecaria-agallocha-tree.jpg', 'credit' => 'Photo: Bernard DUPONT from FRANCE, CC BY-SA 2.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Buta_Buta_or_Blind_Your_Eye_(Excoecaria_agallocha)_(15113398793).jpg',
+                    'leaves' => ['note' => 'Glossy leaves with clusters of small green fruits.', 'image' => 'images/genera/species/excoecaria-agallocha-leaves.jpg', 'credit' => 'Photo: Vengolis, CC BY-SA 4.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Blind-your-eye_mangrove_02055.jpg'],
+                ],
+            ],
+        ],
+        'Heritiera' => [
+            'local' => 'Dungon',
+            'about' => 'A large tree on the landward edge with big buttress roots, leaves silvery underneath and keeled, boat-shaped fruits.',
+            'color' => '#3d5a80',
+            'more' => true,
+            'image' => 'images/genera/heritiera.jpg',
+            'credit' => 'Photo: k14, CC BY 2.1 jp',
+            'source' => 'https://commons.wikimedia.org/wiki/File:Heritiera_littoralis_-_Sakishimasuo_-_Iriomote_island_Japan2.jpg',
+            'roots' => ['note' => 'Big, plank-like buttress roots spread from the trunk.', 'image' => 'images/genera/species/heritiera-littoralis-roots.jpg', 'credit' => 'Photo: Kugel~commonswiki, CC BY-SA 4.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Heritiera_littoralis_at_Aha,_Kunigami_202506_02.jpg'],
+            'species' => [
+                [
+                    'name' => 'Heritiera littoralis', 'local' => 'dungon',
+                    'note' => 'Large tree with buttress roots on the landward edge.',
+                    'image' => 'images/genera/species/heritiera-littoralis-tree.jpg', 'credit' => 'Photo: Wiki Farazi, CC0', 'source' => 'https://commons.wikimedia.org/wiki/File:Heritiera_littoralis_at_Kepong_Botanical_Garden_20230625_111656.jpg',
+                    'leaves' => ['note' => 'Leaves are silvery-white underneath.', 'image' => 'images/genera/species/heritiera-littoralis-leaves.jpg', 'credit' => 'Photo: Wiki Farazi, CC0', 'source' => 'https://commons.wikimedia.org/wiki/File:Heritiera_littoralis_at_Kepong_Botanical_Garden_20230625_111702.jpg'],
+                    'roots' => ['image' => 'images/genera/species/heritiera-littoralis-roots.jpg', 'credit' => 'Photo: Kugel~commonswiki, CC BY-SA 4.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Heritiera_littoralis_at_Aha,_Kunigami_202506_02.jpg'],
+                ],
+            ],
+        ],
+        'Kandelia' => [
+            'local' => '',
+            'about' => 'A small tree with long, slender seedlings. In the Philippines it is found only in Baler and Casiguran Bay, Aurora.',
+            'color' => '#2a9d8f',
+            'more' => true,
+            'image' => 'images/genera/kandelia.jpg',
+            'credit' => 'Photo: Vengolis, CC BY-SA 4.0',
+            'source' => 'https://commons.wikimedia.org/wiki/File:Kandelia_candel_00897.JPG',
+            'species' => [
+                [
+                    'name' => 'Kandelia candel', 'local' => '',
+                    'note' => 'Small tree with long, thin seedlings; in the Philippines only in Aurora.',
+                    'image' => 'images/genera/species/kandelia-candel-tree.jpg', 'credit' => 'Photo: Dinesh Valke from Thane, India, CC BY-SA 2.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Kandale_(Kannada-_%C2%BF_%E0%B2%95%E0%B2%BE%E0%B2%82%E0%B2%A6%E0%B2%B3%E0%B3%86_%3F)_(5508646195).jpg',
+                    'leaves' => ['note' => 'Star-shaped white flowers with fringed petals.', 'image' => 'images/genera/species/kandelia-candel-leaves.jpg', 'credit' => 'Photo: Vengolis, CC BY-SA 4.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Kandelia_candel_04008.jpg'],
+                ],
+            ],
+        ],
+        'Lumnitzera' => [
+            'local' => 'Tabao',
+            'about' => 'A shrub or small tree with thick, small leaves at the twig tips and white or red flowers. On firmer, landward ground.',
+            'color' => '#e4572e',
+            'more' => true,
+            'image' => 'images/genera/lumnitzera.jpg',
+            'credit' => 'Photo: Dinesh Valke from Thane, India, CC BY-SA 2.0',
+            'source' => 'https://commons.wikimedia.org/wiki/File:Lumnitzera_racemosa_(5926845107).jpg',
+            'species' => [
+                [
+                    'name' => 'Lumnitzera littorea', 'local' => 'tabao, culasi',
+                    'note' => 'Tree with bright red flowers.',
+                    'image' => 'images/genera/species/lumnitzera-littorea-tree.jpg', 'credit' => 'Photo: Foo Chuan Wei, CC BY-SA 4.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Lumnitzera_littorea_-_Brunei_-_508718732.jpg',
+                    'leaves' => ['note' => 'Red flowers at the tips of the shoots, among thick, small leaves.', 'image' => 'images/genera/species/lumnitzera-littorea-leaves.jpg', 'credit' => 'Photo: Foo Chuan Wei, CC BY-SA 4.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Lumnitzera_littorea_-_Brunei_-_508718735.jpg'],
+                ],
+                [
+                    'name' => 'Lumnitzera racemosa', 'local' => 'tabao, culasi',
+                    'note' => 'Shrub with white flowers, on firmer ground.',
+                    'image' => 'images/genera/species/lumnitzera-racemosa-tree.jpg', 'credit' => 'Photo: Dinesh Valke from Thane, India, CC BY-SA 2.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Lumnitzera_racemosa_(11544446473).jpg',
+                    'leaves' => ['note' => 'Small white flowers along the shoots; thick, notched leaves.', 'image' => 'images/genera/species/lumnitzera-racemosa-leaves.jpg', 'credit' => 'Photo: Ton Rulkens from Mozambique, CC BY-SA 2.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Lumnitzera_racemosa_2_(8348955943).jpg'],
+                ],
+            ],
+        ],
+        'Osbornia' => [
+            'local' => 'Tawalis',
+            'about' => 'A small, many-stemmed shrub whose crushed leaves smell of eucalyptus, on sandy or rocky shores.',
+            'color' => '#8d6e63',
+            'more' => true,
+            'image' => 'images/genera/osbornia.jpg',
+            'credit' => 'Photo: Tony van Kampen, CC BY 4.0',
+            'source' => 'https://commons.wikimedia.org/wiki/File:Osbornia_octodonta_150892148.jpg',
+            'species' => [
+                [
+                    'name' => 'Osbornia octodonta', 'local' => 'tawalis, bunot-bunot',
+                    'note' => 'Many-stemmed shrub; crushed leaves smell of eucalyptus.',
+                    'image' => 'images/genera/species/osbornia-octodonta-tree.jpg', 'credit' => 'Photo: coenobita, CC BY 4.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Osbornia_octodonta_25207581.jpg',
+                    'leaves' => ['note' => 'Small leaves and fluffy white flowers.', 'image' => 'images/genera/species/osbornia-octodonta-leaves.jpg', 'credit' => 'Photo: coenobita, CC BY 4.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Osbornia_octodonta_29711773.jpg'],
+                ],
+            ],
+        ],
+        'Pemphis' => [
+            'local' => 'Bantigi',
+            'about' => 'A twisted shrub or small tree with small grey-green leaves on rocky, coral shores. Its very hard wood is prized for bonsai.',
+            'color' => '#b5838d',
+            'more' => true,
+            'image' => 'images/genera/pemphis.jpg',
+            'credit' => 'Photo: M108t, CC BY 4.0',
+            'source' => 'https://commons.wikimedia.org/wiki/File:Pemphis_acidula_at_Shiratorisaki,_Irabu,_Miyakojima,_Okinawa.jpg',
+            'species' => [
+                [
+                    'name' => 'Pemphis acidula', 'local' => 'bantigi',
+                    'note' => 'Twisted shrub on rocky, coral shores.',
+                    'image' => 'images/genera/species/pemphis-acidula-tree.jpg', 'credit' => 'Photo: B.navez, CC BY-SA 3.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Pemphis_acidula_bushes.jpg',
+                    'leaves' => ['note' => 'Small grey-green leaves and white, six-petalled flowers.', 'image' => 'images/genera/species/pemphis-acidula-leaves.jpg', 'credit' => 'Photo: Monofruit, CC BY-SA 4.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Pemphis_acidula_(fleur).jpg'],
+                ],
+            ],
+        ],
+        'Scyphiphora' => [
+            'local' => 'Nilad',
+            'about' => 'A shrub with glossy, rounded leaves and small white-pink flowers on the landward side. Manila (Maynilad) is named after it.',
+            'color' => '#577590',
+            'more' => true,
+            'image' => 'images/genera/scyphiphora.jpg',
+            'credit' => 'Photo: Wibowo Djatmiko (Wie146), CC BY-SA 4.0',
+            'source' => 'https://commons.wikimedia.org/wiki/File:Scyphip_hydrop_111021-19090_kbu.jpg',
+            'species' => [
+                [
+                    'name' => 'Scyphiphora hydrophyllacea', 'local' => 'nilad',
+                    'note' => 'Shrub with glossy, rounded leaves on the landward side.',
+                    'image' => 'images/genera/species/scyphiphora-hydrophyllacea-tree.jpg', 'credit' => 'Photo: Wibowo Djatmiko (Wie146), CC BY-SA 4.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Scyphip_hydrop_111021-19093_kbu.jpg',
+                    'leaves' => ['note' => 'Small white flowers in clusters among glossy leaves.', 'image' => 'images/genera/species/scyphiphora-hydrophyllacea-leaves.jpg', 'credit' => 'Photo: Wibowo Djatmiko (Wie146), CC BY-SA 4.0', 'source' => 'https://commons.wikimedia.org/wiki/File:Scyphip_hydrop_111021-19089_kbu.jpg'],
+                ],
+            ],
+        ],
     ];
 
     /**
@@ -229,6 +465,39 @@ class MangroveGenera
 
     /** Colour for genera that are not in the list above (typed in as "Other"). */
     public const OTHER_COLOR = '#909399';
+
+    /**
+     * Every genus in the list, in order: what the genus pickers offer (Delineate, the drone review editor and
+     * Planting Recommendation all read this list, so a genus added above appears everywhere).
+     *
+     * @return list<string>
+     */
+    public static function names(): array
+    {
+        return array_keys(self::INFO);
+    }
+
+    /** Listed behind "More genera" in the pickers (`more`): the main genera are always shown. */
+    public static function isMore(string $genus): bool
+    {
+        return (bool) (self::INFO[$genus]['more'] ?? false);
+    }
+
+    /** How many genera sit behind "More genera". */
+    public static function moreCount(): int
+    {
+        return count(array_filter(self::INFO, fn (array $info) => $info['more'] ?? false));
+    }
+
+    /**
+     * Genus => local name, for the "(local name)" labels in the pages' scripts. Genera without one are left out.
+     *
+     * @return array<string, string>
+     */
+    public static function localNames(): array
+    {
+        return array_filter(array_map(fn (array $info) => (string) ($info['local'] ?? ''), self::INFO));
+    }
 
     /** @return array{local: ?string, about: ?string, color: string, image?: string, credit?: string, source?: string} */
     public static function info(string $genus): array

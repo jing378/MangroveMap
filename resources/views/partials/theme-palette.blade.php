@@ -10,6 +10,7 @@
         --bd-b0e0c0: #325c40;
         --bd-b8c4bc: #45534a;
         --bd-b8c8b8: #415441;
+        --bd-b8c9bc: #405545;
         --bd-b8cbb8: #3f563f;
         --bd-b8d9c6: #315c43;
         --bd-b9d3c2: #375843;
@@ -57,10 +58,12 @@
         --bd-edf4ef: #263f2d;
         --bd-eef2ee: #2c3a2c;
         --bd-eef3ee: #2a3b2a;
+        --bd-f0d29a: #5e4f33;
         --bd-f0d8d4: #4b2d28;
         --bd-f0d9a0: #5c5032;
         --bd-f0dbb4: #56482e;
         --bd-f0f4f0: #2a3a2a;
+        --bd-f1d39a: #5e4f32;
         --bd-f2c2bd: #52302c;
         --bd-f2cdc6: #4f302b;
         --bd-f3d48a: #625535;
@@ -77,6 +80,7 @@
         --bg-b8d4b8: #284228;
         --bg-bfe3cf: #1c412d;
         --bg-c5d5c5: #293929;
+        --bg-c9d4cc: #2b362e;
         --bg-c9dccf: #24382a;
         --bg-cfdcd3: #253329;
         --bg-d4e0d4: #233023;
@@ -93,6 +97,7 @@
         --bg-e2ece5: #1b291f;
         --bg-e3efe7: #18291d;
         --bg-e3effa: #101e2a;
+        --bg-e3f1ff: #0f1c28;
         --bg-e3f2e8: #142b1c;
         --bg-e3f4ea: #112c1c;
         --bg-e3f5ea: #112c1b;
@@ -167,10 +172,13 @@
         --bg-fef2f2: #220d0d;
         --bg-fef3f2: #220f0d;
         --bg-fef7ed: #241b0e;
+        --bg-ffefcc: #322813;
         --bg-fff1f0: #220e0d;
         --bg-fff3cd: #312a13;
+        --bg-fff4dc: #2b2310;
         --bg-fff4e0: #292010;
         --bg-fff5f5: #200c0c;
+        --bg-fff7e6: #271f0f;
         --bg-fff7f6: #200e0c;
         --bg-fff8e1: #29230f;
         --bg-fff8e6: #27200f;
@@ -239,6 +247,7 @@
         --fg-556b56: #a4b7a5;
         --fg-556d55: #a2b7a2;
         --fg-5a4020: #e4ceb3;
+        --fg-5a7a5a: #97b397;
         --fg-5b6b62: #a4b2aa;
         --fg-5b7864: #99b2a1;
         --fg-5d7e6c: #94b0a1;
@@ -251,6 +260,8 @@
         --fg-6b8a78: #8aa495;
         --fg-718271: #919f91;
         --fg-73877a: #8c9d92;
+        --fg-7a4a00: #ead2ac;
+        --fg-7a5310: #e8cea1;
         --fg-7a5a00: #eadaac;
         --fg-7a8a7f: #89988e;
         --fg-7a917a: #839883;
@@ -271,6 +282,7 @@
         --fg-b83828: #d97367;
         --fg-c0392b: #d76a5f;
         --fg-c07818: #daab6c;
+        --fg-c07a00: #debb7c;
         --fg-c98f00: #ddbf76;
         --fg-d04030: #d35e51;
         --fg-f5b301: #d5b358;

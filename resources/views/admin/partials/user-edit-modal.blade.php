@@ -74,11 +74,23 @@
                 </div>
                 <div class="form-group">
                     <label for="modal-role">Role <span class="required">*</span></label>
+                    @php
+                        // Only super admins give out admin access. Your own role is shown but cannot be changed.
+                        $assignableRoles = \App\Services\AdminActions::assignableRoles(auth()->user());
+                        $roleLocked = $user->is(auth()->user());
+                    @endphp
                     <select id="modal-role" name="role" required>
                         @foreach (\App\Models\User::ROLE_LABELS as $roleValue => $roleName)
-                        <option value="{{ $roleValue }}" @selected($currentRole === $roleValue)>{{ $roleName }}</option>
+                        @if (in_array($roleValue, $assignableRoles, true) || $user->role === $roleValue)
+                        <option value="{{ $roleValue }}" @selected($currentRole === $roleValue) @disabled($roleLocked && $user->role !== $roleValue)>{{ $roleName }}</option>
+                        @endif
                         @endforeach
                     </select>
+                    @if ($roleLocked)
+                    <small class="field-hint">You cannot change your own role.</small>
+                    @elseif (! auth()->user()->isSuperAdmin())
+                    <small class="field-hint"><i class="bi bi-shield-lock"></i> A role change is sent to a super administrator for approval. Other changes save right away.</small>
+                    @endif
                     <div id="modal-role-error" class="form-error error-message" style="display:none;"></div>
                     @if ($user->hasPendingExpertApplication())
                     <small class="field-hint field-hint--notice"><i class="bi bi-hourglass-split"></i> Expert application pending. Choosing Expert also approves it.</small>

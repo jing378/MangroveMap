@@ -18,14 +18,14 @@ class ActivityLogController extends Controller
 {
     public function index(Request $request)
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
         // Bad filter values are dropped instead of failing the page.
         $filters = Validator::make($request->query(), [
             'search' => ['nullable', 'string', 'max:255'],
             'module' => ['nullable', 'string', 'max:255'],
             'status' => ['nullable', 'in:'.implode(',', UserActivity::STATUSES)],
-            'role' => ['nullable', 'in:admin,end_user,expert'],
+            'role' => ['nullable', 'in:super_admin,admin,end_user,expert'],
             'user' => ['nullable', 'integer'],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d'],
@@ -54,7 +54,7 @@ class ActivityLogController extends Controller
 
     public function show(UserActivity $activity)
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
         $activity->load(['user', 'subject']);
 

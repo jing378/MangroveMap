@@ -2,13 +2,19 @@
 
 namespace App\Models;
 
+use App\Notifications\AdminAlert;
+use Carbon\CarbonInterface;
 use Illuminate\Auth\MustVerifyEmail as MustVerifyEmailTrait;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use NotificationChannels\WebPush\HasPushSubscriptions;
 
 class User extends Authenticatable implements MustVerifyEmail
@@ -38,6 +44,9 @@ class User extends Authenticatable implements MustVerifyEmail
         'expert_rejection_notes',
     ];
 
+    /** Manages admin accounts, sees System status and approves the regular admins' decisions. */
+    public const ROLE_SUPER_ADMIN = 'super_admin';
+
     public const ROLE_ADMIN = 'admin';
 
     public const ROLE_EXPERT = 'expert';
@@ -49,7 +58,11 @@ class User extends Authenticatable implements MustVerifyEmail
         self::ROLE_RESIDENT => 'Resident',
         self::ROLE_EXPERT => 'Expert',
         self::ROLE_ADMIN => 'Administrator',
+        self::ROLE_SUPER_ADMIN => 'Super Administrator',
     ];
+
+    /** Roles that open the admin pages (isAdmin()). */
+    public const ADMIN_ROLES = [self::ROLE_ADMIN, self::ROLE_SUPER_ADMIN];
 
     public const EXPERT_APPLICATION_PENDING = 'pending';
 
@@ -74,13 +87,13 @@ class User extends Authenticatable implements MustVerifyEmail
     /** last_seen_at is written at most this often per user. */
     public const PRESENCE_WRITE_SECONDS = 60;
 
-    public static function todayStart(): \Carbon\CarbonInterface
+    public static function todayStart(): CarbonInterface
     {
         return now(self::ACTIVITY_TIMEZONE)->startOfDay()->utc();
     }
 
     /** When the user was last on the site: the later of their last visit and their last login. */
-    public function lastSeenAt(): ?\Carbon\CarbonInterface
+    public function lastSeenAt(): ?CarbonInterface
     {
         $times = array_filter([$this->last_seen_at, $this->last_login_at]);
 
@@ -93,7 +106,7 @@ class User extends Authenticatable implements MustVerifyEmail
         return (bool) $this->lastSeenAt()?->gte(self::todayStart());
     }
 
-    /** @param  \Illuminate\Database\Eloquent\Builder<User>  $query */
+    /** @param  Builder<User>  $query */
     public function scopeSeenToday($query)
     {
         $start = self::todayStart();
@@ -131,7 +144,7 @@ class User extends Authenticatable implements MustVerifyEmail
             return [];
         }
 
-        return \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))
+        return DB::table(config('session.table', 'sessions'))
             ->whereNotNull('user_id')
             ->where('last_activity', '>=', now()->subMinutes((int) config('session.lifetime', 120))->getTimestamp())
             ->distinct()
@@ -200,7 +213,7 @@ class User extends Authenticatable implements MustVerifyEmail
             $user->deleteExpertApplicationNotifications();
 
             if ($user->expert_certificate_path) {
-                \Illuminate\Support\Facades\Storage::disk('local')->delete($user->expert_certificate_path);
+                Storage::disk('local')->delete($user->expert_certificate_path);
             }
         });
 
@@ -243,7 +256,7 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         $middleName = trim((string) $middleName);
 
-        return $middleName === '' ? null : mb_strtoupper(mb_substr($middleName, 0, 1)) . '.';
+        return $middleName === '' ? null : mb_strtoupper(mb_substr($middleName, 0, 1)).'.';
     }
 
     /** Full name as shown in the app: first name, middle initial, last name, suffix. */
@@ -350,16 +363,16 @@ class User extends Authenticatable implements MustVerifyEmail
     public function notifyAdminsOfExpertApplication(bool $resubmitted = false): void
     {
         try {
-            \Illuminate\Support\Facades\Notification::send(
-                self::where('role', 'admin')->get(),
-                new \App\Notifications\AdminAlert(
+            Notification::send(
+                self::admins()->get(),
+                new AdminAlert(
                     $resubmitted ? 'Expert application resubmitted' : 'New expert account application',
                     $resubmitted
                         ? 'A previously rejected applicant sent a new expert account application for your review.'
                         : 'A new expert account application is waiting for your review.',
                     'expert_application',
                     // Relative, so the link keeps working if the site's address changes.
-                    route('admin.users', [], false) . '#expert-applications',
+                    route('admin.users', [], false).'#expert-applications',
                     'Review',
                     details: [
                         // Lets the notification be removed once the application is reviewed.
@@ -385,8 +398,8 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function deleteExpertApplicationNotifications(): void
     {
-        \Illuminate\Support\Facades\DB::table('notifications')
-            ->where('type', \App\Notifications\AdminAlert::class)
+        DB::table('notifications')
+            ->where('type', AdminAlert::class)
             ->where('data->type', 'expert_application')
             ->where(function ($query) {
                 $query->where('data->applicant_id', $this->id)
@@ -418,9 +431,25 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(PlantingRecommendation::class);
     }
 
+    /** Admins and super admins: both open the admin pages. */
     public function isAdmin(): bool
     {
-        return $this->role === self::ROLE_ADMIN;
+        return in_array($this->role, self::ADMIN_ROLES, true);
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->role === self::ROLE_SUPER_ADMIN;
+    }
+
+    public function scopeAdmins($query)
+    {
+        return $query->whereIn('role', self::ADMIN_ROLES);
+    }
+
+    public function scopeSuperAdmins($query)
+    {
+        return $query->where('role', self::ROLE_SUPER_ADMIN);
     }
 
     public function isEndUser(): bool
@@ -441,6 +470,7 @@ class User extends Authenticatable implements MustVerifyEmail
     public function homeRoute(): string
     {
         return match ($this->role) {
+            'super_admin' => route('super-admin.console'),
             'admin' => route('admin.dashboard'),
             'expert' => route('expert.dashboard'),
             default => route('dashboard'),

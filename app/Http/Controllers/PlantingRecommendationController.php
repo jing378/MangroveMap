@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Delineation;
 use App\Models\PlantingRecommendation;
 use App\Services\BoundaryResolver;
+use App\Support\MangroveGenera;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -52,7 +53,7 @@ class PlantingRecommendationController extends Controller
             'recommendations' => $recommendations,
             'referenceAreas' => $referenceAreas,
             'suitabilityLevels' => PlantingRecommendation::SUITABILITY_LEVELS,
-            'recommendedGenera' => PlantingRecommendation::RECOMMENDED_GENERA,
+            'recommendedGenera' => MangroveGenera::names(),
         ]);
     }
 

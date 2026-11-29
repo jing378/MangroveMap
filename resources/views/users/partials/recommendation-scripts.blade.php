@@ -16,15 +16,7 @@
     const DRAFT_COLOR = '#1a73e8';
     const DRAWING_COLOR = '#4ecdc4';
     const SNAP_PIXEL_THRESHOLD = 15;
-    const genusLocalNames = {
-      Rhizophora: 'Bakawan',
-      Avicennia: 'Bungalon',
-      Sonneratia: 'Pagatpat',
-      Bruguiera: 'Pototan',
-      Ceriops: 'Tungog',
-      Xylocarpus: 'Tabigi',
-      Nypa: 'Nipa/Sasa',
-    };
+    const genusLocalNames = @json(\App\Support\MangroveGenera::localNames()); // MangroveGenera::INFO
 
     // Same location pin as the landing page (.map-pin in workspace-styles), in the given color.
     function locationPinIcon(color) {

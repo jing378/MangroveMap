@@ -80,8 +80,10 @@
             </div>
 
             <form method="POST" action="{{ route('admin.models.upload') }}" enctype="multipart/form-data" id="modelUploadForm"
-                data-confirm="Upload and activate this model?"
-                data-confirm-message="The checkpoint is validated first; if it passes, it replaces the active segmentation model."
+                data-confirm="{{ $needsApproval ? 'Upload this model?' : 'Upload and activate this model?' }}"
+                data-confirm-message="{{ $needsApproval
+                    ? 'The checkpoint is validated and stored first. Activating it is sent to a super administrator for approval; the current model stays in use until then.'
+                    : 'The checkpoint is validated first; if it passes, it replaces the active segmentation model.' }}"
                 data-confirm-label="Upload" data-busy-label="Validating & uploading...">
                 @csrf
                 <div class="model-upload-meta">
@@ -146,7 +148,7 @@
                 <p class="upload-help" id="classificationUploadNotice" hidden>Requires an Ultralytics YOLO segmentation model (.pt) whose classes are mangrove genera (e.g. best.pt from Roboflow/Colab training). On drone imagery it works inside the U-Net's mangrove extent: it suggests the genus and pinpoints each canopy on the map; owners still confirm the genus.</p>
                 <div class="dialog-actions">
                     <button class="btn-secondary" type="button" data-close-upload>Cancel</button>
-                    <button class="btn-primary" id="uploadModelSubmit" type="submit"><i class="bi bi-upload"></i> Upload &amp; Activate</button>
+                    <button class="btn-primary" id="uploadModelSubmit" type="submit"><i class="bi bi-upload"></i> {{ $needsApproval ? 'Upload' : 'Upload & Activate' }}</button>
                 </div>
             </form>
         </dialog>
@@ -283,35 +285,48 @@
                             </form>
                             @endif
                             @endif
+                            @php
+                                // A regular admin's activate / deactivate / delete waits for a super admin (AdminActions).
+                                $waiting = $modelRequests->get($model->id);
+                                $approvalNote = $needsApproval ? ' A super administrator must approve this first; nothing changes until then.' : '';
+                                $approvalLabel = fn (string $label) => $needsApproval ? 'Send for approval' : $label;
+                            @endphp
+                            @if($waiting)
+                            @if($model->is_active)
+                            <span class="action-btn is-active" title="Active: used for new AI runs" aria-label="Active"><i class="bi bi-check2-circle" aria-hidden="true"></i></span>
+                            @endif
+                            @include('admin.partials.awaiting-approval', ['requests' => $waiting])
+                            @else
                             @if($model->is_active)
                             {{-- The active model: a filled green check; clicking it deactivates the model. --}}
                             <form method="POST" action="{{ route('admin.models.deactivate', $model) }}"
-                                data-confirm="Deactivate {{ $model->name }}?"
-                                data-confirm-message="New AI runs will use the default {{ $model->model_type === 'classification' ? 'genus' : 'segmentation' }} model file until you activate a model. It stays in the registry and can be activated again."
-                                data-confirm-label="Deactivate" data-busy-label="Deactivating...">
+                                data-confirm="{{ $needsApproval ? 'Ask to deactivate' : 'Deactivate' }} {{ $model->name }}?"
+                                data-confirm-message="New AI runs will use the default {{ $model->model_type === 'classification' ? 'genus' : 'segmentation' }} model file until you activate a model. It stays in the registry and can be activated again.{{ $approvalNote }}"
+                                data-confirm-label="{{ $approvalLabel('Deactivate') }}" data-busy-label="{{ $needsApproval ? 'Sending...' : 'Deactivating...' }}">
                                 @csrf
                                 <button type="submit" class="action-btn is-active" title="Active: used for new AI runs. Click to deactivate" aria-label="Active. Deactivate {{ $model->name }}"><i class="bi bi-check2-circle" aria-hidden="true"></i></button>
                             </form>
                             @elseif($canActivate)
                             <form method="POST" action="{{ route('admin.models.activate', $model) }}"
-                                data-confirm="Activate {{ $model->name }}?"
-                                data-confirm-message="It replaces the active {{ $model->model_type === 'classification' ? 'genus suggestion' : 'segmentation' }} model for new AI runs."
-                                data-confirm-label="Activate" data-busy-label="Activating...">
+                                data-confirm="{{ $needsApproval ? 'Ask to activate' : 'Activate' }} {{ $model->name }}?"
+                                data-confirm-message="It replaces the active {{ $model->model_type === 'classification' ? 'genus suggestion' : 'segmentation' }} model for new AI runs.{{ $approvalNote }}"
+                                data-confirm-label="{{ $approvalLabel('Activate') }}" data-busy-label="{{ $needsApproval ? 'Sending...' : 'Activating...' }}">
                                 @csrf
                                 <button type="submit" class="action-btn activate" title="Activate: use for new AI runs" aria-label="Activate: use for new AI runs"><i class="bi bi-power" aria-hidden="true"></i></button>
                             </form>
                             @endif
-                            {{-- Deletes the registry entry and its uploaded checkpoint (AdminController::destroyModel). --}}
+                            {{-- Deletes the registry entry and its uploaded checkpoint (AdminActions::deleteModel). --}}
                             <form method="POST" action="{{ route('admin.models.destroy', $model) }}"
-                                data-confirm="Delete {{ $model->name }}?"
+                                data-confirm="{{ $needsApproval ? 'Ask to delete' : 'Delete' }} {{ $model->name }}?"
                                 data-confirm-message="{{ $model->is_active
                                     ? 'This is the active '.($model->model_type === 'classification' ? 'genus' : 'segmentation').' model. New AI runs will use the default model file until you activate another one. '
-                                    : '' }}Its registry entry and uploaded file are deleted. This cannot be undone."
-                                data-confirm-label="Delete" data-confirm-tone="danger" data-busy-label="Deleting...">
+                                    : '' }}Its registry entry and uploaded file are deleted. This cannot be undone.{{ $approvalNote }}"
+                                data-confirm-label="{{ $approvalLabel('Delete') }}" data-confirm-tone="danger" data-busy-label="{{ $needsApproval ? 'Sending...' : 'Deleting...' }}">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="action-btn delete" title="Delete this model and its file" aria-label="Delete this model and its file"><i class="bi bi-trash" aria-hidden="true"></i></button>
                             </form>
+                            @endif
                             </div>
                         </td>
                     </tr>

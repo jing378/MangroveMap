@@ -21,7 +21,8 @@ class DatabaseSeeder extends Seeder
             [
                 'name' => 'Admin User',
                 'password' => Hash::make('password'),
-                'role' => 'admin',
+                // A fresh install needs a super admin to approve the regular admins' decisions.
+                'role' => 'super_admin',
                 'organization' => 'MangroveMap Admin',
                 'phone' => '09123456789',
                 'email_verified_at' => now(),

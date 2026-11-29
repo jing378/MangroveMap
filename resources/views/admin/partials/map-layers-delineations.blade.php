@@ -123,13 +123,20 @@
                             'recent' => $reminders[$delineation->id] ?? null,
                         ])
                         @endif
+                        @php($waiting = $approvalRequests->get($delineation->id))
+                        @if($waiting)
+                        @include('admin.partials.awaiting-approval', ['requests' => $waiting])
+                        @else
+                        {{-- A regular admin's delete waits for a super admin (AdminActions). --}}
                         <form method="POST" action="{{ route('admin.map-layers.delineations.destroy', $delineation) }}"
-                            data-confirm="Delete this record?" data-confirm-message="&quot;{{ $delineation->name }}&quot; is permanently deleted with its yearly observations and revisions, and the owner is notified. This cannot be undone."
-                            data-confirm-label="Delete" data-confirm-tone="danger" data-busy-label="Deleting...">
+                            data-confirm="{{ $needsApproval ? 'Ask to delete this record?' : 'Delete this record?' }}"
+                            data-confirm-message="{{ $needsApproval ? 'A super administrator must approve this first; nothing changes until then. Once approved, ' : '' }}&quot;{{ $delineation->name }}&quot; is permanently deleted with its yearly observations and revisions, and the owner is notified. This cannot be undone."
+                            data-confirm-label="{{ $needsApproval ? 'Send for approval' : 'Delete' }}" data-confirm-tone="danger" data-busy-label="{{ $needsApproval ? 'Sending...' : 'Deleting...' }}">
                             @csrf
                             @method('DELETE')
-                            <button type="submit" class="action-btn delete" title="Delete"><i class="bi bi-trash"></i></button>
+                            <button type="submit" class="action-btn delete" title="{{ $needsApproval ? 'Ask to delete (needs approval)' : 'Delete' }}"><i class="bi bi-trash"></i></button>
                         </form>
+                        @endif
                     </div>
                 </td>
             </tr>

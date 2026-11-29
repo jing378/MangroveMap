@@ -338,10 +338,12 @@
 
             <div class="rec-field d-field rec-edit-only" id="recGenusField">
               <span class="d-field-label"><i class="bi bi-tree-fill" aria-hidden="true"></i> Recommended mangrove genus <em class="is-required">required</em></span>
-              <div class="rec-genus-group" id="recGenusGroup">
+              {{-- Main genera first; the rest behind "More genera" (partials.genus-more). --}}
+              <div class="rec-genus-group" id="recGenusGroup" data-genus-picker>
                 @foreach ($recommendedGenera as $genus)
-                  <button type="button" class="genus-pill-btn" data-genus="{{ $genus }}" aria-pressed="false"></button>
+                  <button type="button" class="genus-pill-btn {{ \App\Support\MangroveGenera::isMore($genus) ? 'is-more' : '' }}" data-genus="{{ $genus }}" aria-pressed="false"></button>
                 @endforeach
+                @include('partials.genus-more', ['count' => \App\Support\MangroveGenera::moreCount()])
               </div>
               <div class="rec-genus-add">
                 <input id="recCustomGenusInput" class="rec-input" type="text" maxlength="80"

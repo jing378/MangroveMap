@@ -25,7 +25,7 @@
         <div class="stat-card">
             <div class="stat-label">Admin Users</div>
             <div class="stat-value">{{ $adminUsers }}</div>
-            <div class="stat-change">System administrators</div>
+            <div class="stat-change">{{ $superAdminUsers }} super {{ $superAdminUsers === 1 ? 'administrator' : 'administrators' }}</div>
         </div>
     </div>
 
@@ -174,15 +174,33 @@
                             </span>
                         </td>
                         <td class="actions-cell">
+                            @php
+                            $canManage = \App\Services\AdminActions::canManageUser(auth()->user(), $user);
+                            $waitingRequests = $pendingUserRequests->get($user->id, collect());
+                            $deleteWaiting = $waitingRequests->contains('action', \App\Services\AdminActions::DELETE_USER);
+                            @endphp
                             <a class="action-btn view" href="{{ route('admin.users.show', $user) }}" title="View" data-action="show"><i class="bi bi-eye"></i></a>
+                            @if($canManage)
                             <a class="action-btn edit" href="{{ route('admin.users.edit', $user) }}" title="Edit" data-action="edit"><i class="bi bi-pencil"></i></a>
+                            @if(! $user->is(auth()->user()) && ! $deleteWaiting)
                             <form action="{{ route('admin.users.destroy', $user) }}" method="POST"
+                                @if($isSuperAdmin)
                                 data-confirm="Delete this user?" data-confirm-message="{{ $user->name }}'s account is permanently deleted. This cannot be undone."
-                                data-confirm-label="Delete" data-confirm-tone="danger" data-busy-label="Deleting...">
+                                data-confirm-label="Delete"
+                                @else
+                                data-confirm="Ask to delete this user?" data-confirm-message="A super administrator must approve this first. {{ $user->name }}'s account stays until then, and is permanently deleted once approved."
+                                data-confirm-label="Send for approval"
+                                @endif
+                                data-confirm-tone="danger" data-busy-label="{{ $isSuperAdmin ? 'Deleting...' : 'Sending...' }}">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="action-btn delete" title="Delete"><i class="bi bi-trash"></i></button>
+                                <button type="submit" class="action-btn delete" title="{{ $isSuperAdmin ? 'Delete' : 'Ask to delete (needs approval)' }}"><i class="bi bi-trash"></i></button>
                             </form>
+                            @endif
+                            @else
+                            <span class="action-btn locked" title="Only a super administrator can manage administrator accounts"><i class="bi bi-lock"></i></span>
+                            @endif
+                            @include('admin.partials.awaiting-approval', ['requests' => $waitingRequests])
                         </td>
                     </tr>
                     @empty
@@ -765,6 +783,14 @@
     .action-btn.delete:hover {
         border-color: #d04030;
         background: var(--bg-fdf0ee, #fdf0ee);
+    }
+
+    .action-btn.locked,
+    .action-btn.locked:hover {
+        cursor: default;
+        color: #8a9a8a;
+        border-color: var(--bd-e0e8e0, #e0e8e0);
+        background: var(--bg-f5f7f6, #f5f7f6);
     }
 
     .pagination {

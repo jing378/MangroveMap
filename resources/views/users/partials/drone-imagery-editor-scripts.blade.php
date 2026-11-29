@@ -124,6 +124,8 @@
     const GENUS_PREVIEW_DELAY_MS = 800;
     const GENUS_MIN_CONFIDENT_PERCENT = 1; // "Confident" tag only when confident detections cover >= 1% of the area
     const genusPreview = { snapshot: null, suggestion: null, loading: false, failed: false, timer: null, sequence: 0 };
+    // The AI's top genera are pre-selected once (autoPickSuggestedGenera), so unticking one sticks.
+    const genusAutoPick = { done: false, picked: [] };
     const aiIsRunning = () => ['queued', 'processing'].includes(ai.status);
     const classificationIsRunning = () => ['queued', 'processing'].includes(ai.classification);
 
@@ -348,11 +350,9 @@
         card.hidden = areasToggle.hidden;
         card.classList.toggle('is-on', !areasHidden);
       }
+      // An on/off switch in the "On the map" list; its name comes from the row (aria-labelledby).
       areasToggle.setAttribute('aria-pressed', areasHidden ? 'false' : 'true');
-      areasToggle.innerHTML = areasHidden
-        ? '<i class="bi bi-eye"></i> Show'
-        : '<i class="bi bi-eye-slash"></i> Hide';
-      areasToggle.setAttribute('aria-label', areasHidden ? 'Show AI delineation' : 'Hide AI delineation');
+      areasToggle.setAttribute('aria-checked', areasHidden ? 'false' : 'true');
       areasToggle.title = areasHidden
         ? 'Show the AI delineation'
         : 'Hide the AI delineation (it is kept)';
@@ -768,11 +768,15 @@
         card.classList.toggle('is-on', canopies.shown && !canopies.loading);
       }
       const countElement = document.getElementById('droneEditorCanopyCount');
-      if (countElement) countElement.textContent = count ? `· ${count.toLocaleString()} canop${count === 1 ? 'y' : 'ies'}` : '';
-      canopyToggle.innerHTML = canopies.loading ? '<i class="bi bi-hourglass-split"></i> Loading…'
-        : (canopies.shown ? '<i class="bi bi-eye-slash"></i> Hide' : '<i class="bi bi-eye"></i> Show');
-      canopyToggle.setAttribute('aria-label', canopies.shown ? 'Hide mangrove classification' : 'Show mangrove classification');
-      canopyToggle.title = canopies.shown ? 'Hide on the map' : 'Show on the map';
+      if (countElement) {
+        countElement.textContent = count ? `${count.toLocaleString()} canop${count === 1 ? 'y' : 'ies'}` : '';
+        countElement.hidden = !count;
+      }
+      // An on/off switch in the "On the map" list; the knob pulses while the canopies load.
+      canopyToggle.setAttribute('aria-checked', canopies.shown ? 'true' : 'false');
+      canopyToggle.classList.toggle('is-loading', canopies.loading);
+      canopyToggle.setAttribute('aria-busy', canopies.loading ? 'true' : 'false');
+      canopyToggle.title = canopies.loading ? 'Loading the canopies…' : (canopies.shown ? 'Hide on the map' : 'Show on the map');
       syncCanopyLayers();
       renderCanopyLegend();
     }
@@ -1049,6 +1053,31 @@
       return new Set([...pills, ...tags].filter(Boolean).map(genus => genus.toLowerCase()));
     }
 
+    // Once per page: select the AI's top genera when nothing is chosen yet (no saved draft genus either).
+    // Counted as the starting point, not an unsaved change, so just opening the editor asks nothing on leaving.
+    function autoPickSuggestedGenera(genera) {
+      if (genusAutoPick.done) return;
+      genusAutoPick.done = true;
+      if (!genera.length || editor.read_only || !editor.needs_delineation) return;
+      if ((editor.delineation_draft?.genera || []).length || selectedGenera().length) return;
+      genera.forEach(genus => selectGenus(genus));
+      genusAutoPick.picked = [...genera];
+      saved.details = detailsSnapshot();
+      renderActionButtons();
+    }
+
+    function selectGenus(genus) {
+      const button = generaBox
+        ? [...generaBox.querySelectorAll('.drone-editor-genus')].find(item => item.dataset.genus?.toLowerCase() === genus.toLowerCase())
+        : null;
+      if (button) {
+        setGenusPressed(button, true);
+      } else if (!customGenera.some(item => item.toLowerCase() === genus.toLowerCase())) {
+        customGenera.push(genus);
+        renderCustomGenera();
+      }
+    }
+
     function chooseSuggestedGenus(genus) {
       const button = generaBox
         ? [...generaBox.querySelectorAll('.drone-editor-genus')].find(item => item.dataset.genus?.toLowerCase() === genus.toLowerCase())
@@ -1186,13 +1215,37 @@
         return;
       }
 
+      // Pre-select: the "Confident" genera, or else the single most likely one (not when nothing was found).
+      if (!genusAutoPick.done) {
+        const scored = rows
+          .map(item => {
+            const genus = String(item.genus || '').trim();
+            const confidentItem = confident.get(genus.toLowerCase());
+            return {
+              genus,
+              percent: Number(item.probability || 0) * 100,
+              sure: !!confidentItem && Number(confidentItem.share_percent || 0) >= GENUS_MIN_CONFIDENT_PERCENT,
+            };
+          })
+          .filter(item => item.genus && item.percent >= 0.05)
+          .sort((a, b) => b.percent - a.percent);
+        const sure = scored.filter(item => item.sure).map(item => item.genus);
+        const picks = sure.length ? sure : (suggestion.probability_basis === 'none' ? [] : scored.slice(0, 1).map(item => item.genus));
+        // After the page script has loaded: the genus picker it fills is set up further down.
+        queueMicrotask(() => autoPickSuggestedGenera(picks));
+      }
+
       const chosen = chosenGeneraFromDom();
       const section = document.createElement('div');
       section.className = 'drone-editor-genus-probabilities';
 
       const heading = document.createElement('p');
+      const pickedNow = genusAutoPick.picked.filter(genus => chosen.has(genus.toLowerCase()));
       heading.innerHTML = '<strong>AI genus suggestion</strong> <span class="drone-editor-genus-badge">Experimental</span>'
-        + '<br><small>Click to add.</small>';
+        + (pickedNow.length
+          ? `<br><small>Pre-selected: ${pickedNow.map(genus => String(genus).replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`)).join(', ')}. `
+            + 'Check them against the imagery. Click to add another; untick one below to remove it.</small>'
+          : '<br><small>Click to add.</small>');
       section.append(heading);
 
       // The suggestion is recounted for the corrected areas when they are saved (from the AI run's genus map).
@@ -1335,6 +1388,18 @@
     });
     [delineationNameInput, delineationNotesInput].forEach(input => input?.addEventListener('input', () => renderActionButtons()));
 
+    // Field observations quick starts: add a labelled line ("Flown: ") and put the cursor after it.
+    document.querySelectorAll('[data-notes-prompt]').forEach(button => button.addEventListener('click', () => {
+      if (!delineationNotesInput || delineationNotesInput.disabled) return;
+      const label = `${button.dataset.notesPrompt}: `;
+      const text = delineationNotesInput.value.replace(/\s+$/, '');
+      delineationNotesInput.value = text ? `${text}\n${label}` : label;
+      delineationNotesInput.focus();
+      delineationNotesInput.setSelectionRange(delineationNotesInput.value.length, delineationNotesInput.value.length);
+      delineationNotesInput.scrollTop = delineationNotesInput.scrollHeight;
+      delineationNotesInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }));
+
     // "Survey of": approved areas the saved mangrove areas overlap (DelineationReassessment on the server). Choosing
     // one makes this a re-survey: once approved, its boundary updates that area instead of adding a new one.
     const surveyOfField = document.getElementById('droneEditorSurveyOfField');
@@ -1386,6 +1451,50 @@
         }),
       );
     }
+
+    // Pending delineations the saved areas overlap (often the same mangroves drawn by hand before the flight).
+    // Re-surveys only target approved areas, so this is a warning: approving both would count the hectares twice.
+    function renderPendingOverlaps() {
+      const box = document.getElementById('droneEditorOverlaps');
+      if (!box) return;
+      const overlaps = Array.isArray(editor.pending_overlaps) ? editor.pending_overlaps : [];
+      box.hidden = overlaps.length === 0;
+      if (!overlaps.length) {
+        box.replaceChildren();
+        return;
+      }
+      const sharedHa = overlaps.reduce((sum, item) => sum + Number(item.overlap_ha || 0), 0);
+      const title = document.createElement('strong');
+      const icon = document.createElement('i');
+      icon.className = 'bi bi-exclamation-triangle-fill';
+      icon.setAttribute('aria-hidden', 'true');
+      title.append(icon, overlaps.length === 1
+        ? 'Overlaps a delineation still waiting for review'
+        : `Overlaps ${overlaps.length} delineations still waiting for review`);
+      const hint = document.createElement('p');
+      const anyOwn = overlaps.some(item => item.own);
+      hint.textContent = `About ${sharedHa.toFixed(2)} ha of them lies inside these areas. If they map the same mangroves, `
+        + (anyOwn ? 'delete the copy you no longer need' : 'tell the expert reviewing them')
+        + ' so the area is not counted twice.';
+      const list = document.createElement('ul');
+      overlaps.forEach(item => {
+        const li = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = `{{ route('map') }}?delineation=${encodeURIComponent(item.id)}`;
+        link.textContent = `#${item.id} ${item.name}`;
+        const share = item.overlap_percent >= 1 ? `${Math.round(item.overlap_percent)}% of it` : 'under 1% of it';
+        const detail = [
+          `${Number(item.overlap_ha).toFixed(2)} ha (${share})`,
+          item.source,
+          item.own ? 'yours' : (item.mapped_by ? `by ${item.mapped_by}` : null),
+        ].filter(Boolean).join(' · ');
+        li.append(link, ` · ${detail}`);
+        list.append(li);
+      });
+      box.replaceChildren(title, hint, list);
+    }
+
+    renderPendingOverlaps();
 
     surveyOfBox?.addEventListener('change', event => {
       if (event.target?.name !== 'droneEditorSurveyOf') return;
@@ -1514,6 +1623,10 @@
       if (Array.isArray(body.reassessment_candidates)) {
         editor.reassessment_candidates = body.reassessment_candidates;
         renderSurveyOf();
+      }
+      if (Array.isArray(body.pending_overlaps)) {
+        editor.pending_overlaps = body.pending_overlaps;
+        renderPendingOverlaps();
       }
     }
 

@@ -26,6 +26,12 @@ class AdminMapLayersTest extends TestCase
         return User::factory()->create(['role' => 'admin']);
     }
 
+    /** Deletes run at once only for super admins; a regular admin's wait for approval (AdminActionsTest). */
+    private function superAdmin(): User
+    {
+        return User::factory()->create(['role' => 'super_admin']);
+    }
+
     private function delineation(array $overrides = []): Delineation
     {
         $owner = $overrides['user_id'] ?? User::factory()->create(['role' => 'end_user'])->id;
@@ -384,7 +390,7 @@ class AdminMapLayersTest extends TestCase
     public function test_admin_deletes_any_delineation_and_owner_is_notified(): void
     {
         Notification::fake();
-        $admin = $this->admin();
+        $admin = $this->superAdmin();
         $delineation = $this->delineation();
         $owner = $delineation->user;
 
@@ -400,7 +406,7 @@ class AdminMapLayersTest extends TestCase
     public function test_admin_deletes_another_users_imagery(): void
     {
         Storage::fake('local');
-        $admin = $this->admin();
+        $admin = $this->superAdmin();
         $layer = $this->imageryLayer();
         Storage::disk('local')->put("drone-imagery/tiles/{$layer->id}/12/0/0.png", 'tile');
         Storage::disk('local')->put("drone-imagery/uploads/{$layer->id}/a.tif", 'tif');
@@ -418,7 +424,7 @@ class AdminMapLayersTest extends TestCase
     {
         Storage::fake('local');
         Notification::fake();
-        $admin = $this->admin();
+        $admin = $this->superAdmin();
         $layer = $this->imageryLayer(['name' => 'Linked survey']);
         $delineation = $this->delineation(['name' => 'Linked stand', 'source' => 'drone', 'is_approved' => false, 'approved_at' => null, 'drone_imagery_layer_id' => $layer->id]);
         $lone = $this->imageryLayer(['name' => 'Lone survey']);

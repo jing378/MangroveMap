@@ -71,14 +71,14 @@ class DelineationGenusRequiredTest extends TestCase
         $this->assertSame(['Rhizophora'], $delineation->features[0]['genera']);
     }
 
-    public function test_delineate_page_save_button_checks_genus_and_notes(): void
+    public function test_delineate_page_save_button_checks_genus_but_not_field_observations(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'end_user']));
 
-        $route = new Route(['GET'], '/delineate', ['uses' => fn() => null]);
+        $route = new Route(['GET'], '/delineate', ['uses' => fn () => null]);
         $route->name('delineate');
         $request = Request::create('/delineate', 'GET');
-        $request->setRouteResolver(fn() => $route);
+        $request->setRouteResolver(fn () => $route);
         $this->app->instance('request', $request);
 
         $html = view('users.delineate', [
@@ -93,6 +93,8 @@ class DelineationGenusRequiredTest extends TestCase
         $this->assertStringContainsString('id="saveBtn"', $html);
 
         $this->assertStringContainsString('const generaSelected = Array.isArray(currentSelectedGenera)', $html);
-        $this->assertStringContainsString('!generaSelected || !notesFilled', $html);
+        // Genus Present is required; field observations (notes) are optional.
+        $this->assertStringContainsString('|| !hasUnsaved || !generaSelected;', $html);
+        $this->assertStringNotContainsString('notesFilled', $html);
     }
 }

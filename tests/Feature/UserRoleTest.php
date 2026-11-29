@@ -94,9 +94,9 @@ class UserRoleTest extends TestCase
         $this->assertSame('admin', $admin->fresh()->role);
     }
 
-    public function test_admin_can_demote_another_admin_while_one_remains(): void
+    public function test_super_admin_can_demote_an_admin(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = User::factory()->create(['role' => 'super_admin']);
         $other = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($admin)
@@ -108,7 +108,7 @@ class UserRoleTest extends TestCase
 
     public function test_admin_can_promote_resident_to_expert(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $admin = User::factory()->create(['role' => 'super_admin']);
         $resident = User::factory()->create(['role' => 'end_user']);
 
         $this->actingAs($admin)

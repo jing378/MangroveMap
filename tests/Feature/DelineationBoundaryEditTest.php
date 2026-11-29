@@ -307,21 +307,41 @@ class DelineationBoundaryEditTest extends TestCase
         $this->assertTrue($fresh->is_approved, 'Editing the details keeps the review status.');
     }
 
-    public function test_notes_are_kept_when_left_out_and_cannot_be_emptied(): void
+    public function test_field_observations_are_optional_kept_when_left_out_and_can_be_cleared(): void
     {
         $resident = User::factory()->create(['role' => 'end_user']);
         $delineation = $this->residentDelineation($resident);
 
+        // Left out: unchanged.
         $this->actingAs($resident)
             ->putJson(route('delineations.boundary.update', $delineation), $this->editedPayload())
             ->assertOk();
         $this->assertSame('Drawn by a resident', $delineation->fresh()->notes);
 
+        // Sent empty: cleared (field observations are optional).
         $this->actingAs($resident)
             ->putJson(route('delineations.boundary.update', $delineation), $this->editedPayload() + ['notes' => '   '])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['notes' => 'Notes cannot be empty.']);
-        $this->assertSame('Drawn by a resident', $delineation->fresh()->notes);
+            ->assertOk();
+        $this->assertNull($delineation->fresh()->notes);
+    }
+
+    public function test_a_resident_can_save_a_delineation_without_field_observations(): void
+    {
+        $resident = User::factory()->create(['role' => 'end_user']);
+
+        $this->actingAs($resident)
+            ->postJson(route('delineations.store'), [
+                'name' => 'No observations',
+                'notes' => '',
+                'features' => [[
+                    'type' => 'area',
+                    'coords' => [[10.0, 124.0], [10.0, 124.01], [10.01, 124.01], [10.0, 124.0]],
+                    'genera' => ['Rhizophora'],
+                ]],
+            ])
+            ->assertOk();
+
+        $this->assertNull(Delineation::where('name', 'No observations')->value('notes'));
     }
 
     public function test_map_panel_shows_notes_as_text_and_edits_them_only_in_edit_mode(): void
@@ -332,6 +352,10 @@ class DelineationBoundaryEditTest extends TestCase
             ->assertOk()
             ->assertSee('id="delineationNotesRow"', false)
             ->assertSee('id="delineationNotesView"', false)
-            ->assertSee('Change the boundary, genus and notes');
+            ->assertSee('Change the boundary, genus and notes')
+            // "Field observations": optional, with what it is for and quick starts.
+            ->assertSee('Field observations')
+            ->assertSee('data-notes-prompt="Visited"', false)
+            ->assertDontSee('placeholder="Fill in information about this delineated feature"', false);
     }
 }

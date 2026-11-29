@@ -3,11 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\ProcessDroneImagery;
+use App\Models\AdminActionRequest;
 use App\Models\AdminReminder;
 use App\Models\Delineation;
 use App\Models\DroneImageryLayer;
 use App\Models\UserActivity;
-use App\Notifications\DelineationModerated;
+use App\Services\AdminActions;
 use App\Services\ApprovedCoverageStats;
 use App\Services\DelineationObservationRecorder;
 use Illuminate\Database\Eloquent\Builder;
@@ -58,7 +59,7 @@ class MapLayerController extends Controller
 
     public function index(Request $request)
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
         [$tab, $filters] = $this->tabAndFilters($request);
         $statuses = $this->statusOptions($tab);
@@ -103,30 +104,28 @@ class MapLayerController extends Controller
             ? AdminReminder::recentFor(AdminReminder::DRONE_LAYER, $data['layers']->getCollection()->modelKeys())
             : AdminReminder::recentFor(AdminReminder::DELINEATION, $data['delineations']->getCollection()->modelKeys());
 
+        // Deletions waiting for a super admin, per row (the row shows "Awaiting approval" instead of Delete).
+        $data['approvalRequests'] = $tab === 'imagery'
+            ? AdminActionRequest::pendingByTarget('drone_layer', $data['layers']->getCollection()->modelKeys())
+            : AdminActionRequest::pendingByTarget('delineation', $data['delineations']->getCollection()->modelKeys());
+        $data['needsApproval'] = ! Auth::user()->isSuperAdmin();
+
         return view('admin.map-layers', $data);
     }
 
-    public function destroyDelineation(Delineation $delineation): RedirectResponse
+    /** Deleting needs a super admin's approval when a regular admin asks (AdminActions). */
+    public function destroyDelineation(Delineation $delineation, AdminActions $actions): RedirectResponse
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
-        $name = $delineation->name;
-        $owner = $delineation->user;
+        $result = $actions->submit(Auth::user(), AdminActions::DELETE_DELINEATION, $delineation);
 
-        // Logged before deleting so the entry can still name the record; the subject link then shows "deleted".
-        UserActivity::record(Auth::user(), 'Deleted delineation: '.$name, self::MODULE, 'success', $delineation);
-        $delineation->delete();
-
-        if ($owner && (int) $owner->id !== (int) Auth::id()) {
-            $owner->notify(new DelineationModerated('deleted', $name));
-        }
-
-        return $this->backToDelineations('Delineation "'.$name.'" deleted.');
+        return $this->backToDelineations($result['message'], self::flashKey($result));
     }
 
     public function reprocessImagery(DroneImageryLayer $layer): RedirectResponse
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
         if ($layer->status !== 'failed') {
             return $this->backToImagery('Only layers whose processing failed can be reprocessed.', 'error');
@@ -146,31 +145,23 @@ class MapLayerController extends Controller
         return $this->backToImagery('"'.$layer->name.'" was queued for processing again.');
     }
 
-    public function destroyImagery(DroneImageryLayer $layer): RedirectResponse
+    /** The survey's delineation goes with it (AdminActions::deleteDroneLayer); the confirm dialog says so. */
+    public function destroyImagery(DroneImageryLayer $layer, AdminActions $actions): RedirectResponse
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
-        if ($layer->isProcessing() || $layer->isRunningAi()) {
-            return $this->backToImagery('Wait until processing and AI detection finish before deleting this layer.', 'error');
-        }
+        $result = $actions->submit(Auth::user(), AdminActions::DELETE_DRONE_LAYER, $layer);
 
-        $name = $layer->name;
-        // A drone survey's delineation goes with its imagery (as when the owner deletes the layer), so no
-        // delineation is left claiming a drone survey with nothing to show. The confirm dialog says so.
-        $delineation = $layer->delineation;
-        UserActivity::record(Auth::user(), 'Deleted drone imagery: '.$name, self::MODULE, 'success', $layer);
-        if ($delineation !== null) {
-            $owner = $delineation->user;
-            UserActivity::record(Auth::user(), 'Deleted delineation: '.$delineation->name, self::MODULE, 'success', $delineation);
-            $delineation->delete();
-            if ($owner && (int) $owner->id !== (int) Auth::id()) {
-                $owner->notify(new DelineationModerated('deleted', $delineation->name));
-            }
-        }
-        $layer->deleteWithStoredFiles();
+        return $this->backToImagery($result['message'], self::flashKey($result));
+    }
 
-        return $this->backToImagery('Drone survey "'.$name.'" and its files were deleted'
-            .($delineation !== null ? ', with its delineation "'.$delineation->name.'".' : '.'));
+    private static function flashKey(array $result): string
+    {
+        return match ($result['status']) {
+            'done' => 'success',
+            'requested' => 'info',
+            default => 'error',
+        };
     }
 
     private function delineationQuery(array $filters): Builder
@@ -254,7 +245,7 @@ class MapLayerController extends Controller
      */
     public function export(Request $request): StreamedResponse
     {
-        abort_if(Auth::user()->role !== 'admin', 403);
+        abort_unless(Auth::user()->isAdmin(), 403);
 
         [$tab, $filters] = $this->tabAndFilters($request);
         $stamp = now()->format('Y-m-d');

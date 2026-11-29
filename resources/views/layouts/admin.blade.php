@@ -303,8 +303,9 @@
             border-right: 1px solid var(--bd-e0e8e0, #e0e8e0);
             display: flex;
             flex-direction: column;
-            overflow-y: auto;
-            padding: 20px 0;
+            /* The links scroll inside .sidebar-nav; the profile and logout (.sidebar-footer) stay at the bottom. */
+            overflow: hidden;
+            padding: 0;
         }
 
         .sidebar-section {
@@ -598,6 +599,26 @@
             .content {
                 padding: 20px 16px; 
             }
+        }
+
+        /* A regular admin's decision waiting for a super admin (admin.partials.awaiting-approval). */
+        .approval-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+            text-decoration: none;
+            background: var(--bg-fff7e6, #fff7e6);
+            color: var(--fg-9a5b00, #9a5b00);
+            border: 1px solid var(--bd-f1d39a, #f1d39a);
+        }
+
+        .approval-pill:hover {
+            background: var(--bg-ffefcc, #ffefcc);
         }
     </style>
 

@@ -2,7 +2,7 @@
 $currentUser = auth()->user();
 $layoutToUse = 'layouts.enduser'; // default
 
-if ($currentUser && $currentUser->role === 'admin') {
+if ($currentUser && $currentUser->isAdmin()) {
     $layoutToUse = 'layouts.admin';
 } elseif ($currentUser && in_array($currentUser->role, ['end_user', 'expert'], true)) {
     $layoutToUse = 'layouts.enduser';

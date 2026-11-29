@@ -140,11 +140,17 @@
               <div class="d-row d-row-wide"><span class="d-key"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i> Location</span><span class="d-val" id="delineationFeatureLocation">-</span></div>
               <div class="d-row d-row-wide d-row-genera" style="display:none;"><span class="d-key"><i class="bi bi-tree-fill" aria-hidden="true"></i> Mangrove Genus Present</span><div class="d-val" id="delineationFeatureGenera">None recorded</div><div class="genus-canopy" id="delineationGenusCanopy" hidden></div></div>
               {{-- Saved areas show their notes as text; they are changed with Edit Delineation, not here. --}}
-              <div class="d-row d-row-wide" id="delineationNotesRow" style="display:none;"><span class="d-key"><i class="bi bi-chat-left-text-fill" aria-hidden="true"></i> Notes</span><span class="d-val" id="delineationNotesView" style="white-space:pre-line;overflow-wrap:anywhere;">-</span></div>
+              <div class="d-row d-row-wide" id="delineationNotesRow" style="display:none;"><span class="d-key"><i class="bi bi-binoculars-fill" aria-hidden="true"></i> Field observations</span><span class="d-val" id="delineationNotesView" style="white-space:pre-line;overflow-wrap:anywhere;">-</span></div>
               <div class="d-row"><span class="d-key"><i class="bi bi-person-fill" aria-hidden="true"></i> Delineated by</span><span class="d-val" id="delineationCreatedBy">-</span></div>
               <div class="d-row"><span class="d-key"><i class="bi bi-patch-check-fill" aria-hidden="true"></i> Review status</span><span class="d-val" id="delineationReviewStatus">-</span></div>
               <div class="d-row d-row-wide d-row-recommendation"><span class="d-key"><i class="bi bi-flower1" aria-hidden="true"></i> Planting recommendation</span><span class="d-val" id="delineationPlantingRecommendation" style="white-space:pre-line;overflow-wrap:anywhere;">No recommendation provided</span></div>
               <div class="d-row d-row-wide" id="delineationLastEditedRow" style="display:none;"><span class="d-key"><i class="bi bi-pencil-fill" aria-hidden="true"></i> Boundary last edited by</span><span class="d-val" id="delineationLastEditedBy">-</span></div>
+            </div>
+            {{-- Pending: other delineations it overlaps (DelineationReassessment::overlapsOf), so the same mangroves aren't approved twice. --}}
+            <div id="delineationOverlapBox" class="delineation-overlap-box" role="note" hidden>
+              <strong><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> <span id="delineationOverlapTitle"></span></strong>
+              <p id="delineationOverlapHint"></p>
+              <ul class="delineation-overlap-list" id="delineationOverlapList"></ul>
             </div>
             <div id="delineationRejectionBox" class="delineation-rejection-box" style="display:none;">
               <strong>Expert feedback</strong>
@@ -155,13 +161,15 @@
             <div class="d-title d-title-details" id="delineationDetailsTitle"><i class="bi bi-pencil-square" aria-hidden="true"></i> Details</div>
             <div id="delineationGenusEditor" class="d-field">
               <span class="d-field-label"><i class="bi bi-tree-fill" aria-hidden="true"></i> Mangrove Genus Present <em class="is-required">required</em></span>
-              <div id="genusQuickSelector" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+              {{-- Main genera first; the rest behind "More genera" (partials.genus-more). --}}
+              <div id="genusQuickSelector" class="genus-grid" data-genus-picker style="margin-bottom:8px;">
                 @foreach(\App\Support\MangroveGenera::INFO as $genus => $genusInfo)
-                  <span class="genus-pick">
-                    <button type="button" class="genus-pill-btn" data-genus="{{ $genus }}" onclick="toggleGenusSelection('{{ $genus }}')"><i class="bi bi-plus"></i> {{ $genus }} <span class="genus-local-name">({{ $genusInfo['local'] }})</span></button>
+                  <span class="genus-pick {{ ($genusInfo['more'] ?? false) ? 'is-more' : '' }}">
+                    <button type="button" class="genus-pill-btn" data-genus="{{ $genus }}" onclick="toggleGenusSelection('{{ $genus }}')"><i class="bi bi-plus"></i> {{ $genus }}@if ($genusInfo['local']) <span class="genus-local-name">({{ $genusInfo['local'] }})</span>@endif</button>
                     <button type="button" class="genus-info-btn" data-genus-info="{{ $genus }}" aria-label="What does {{ $genus }} look like?" title="What does it look like?"><i class="bi bi-info-circle"></i></button>
                   </span>
                 @endforeach
+                @include('partials.genus-more', ['count' => \App\Support\MangroveGenera::moreCount()])
               </div>
               <div id="genusPickerInfo" hidden style="margin:-2px 0 8px;"></div>
               <script>GenusInfo.bindInfoButtons(document.getElementById('genusQuickSelector'), document.getElementById('genusPickerInfo'));</script>
@@ -175,11 +183,19 @@
               </div>
               <div id="delineationSelectedGeneraContainer" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
             </div>
+            {{-- Optional. Kept as "notes" in the data; shown as "Field observations" so people know what it is for. --}}
             <div id="delineationNotesEditor" class="d-field">
-              <label for="delineationNotes" class="d-field-label"><i class="bi bi-chat-left-text-fill" aria-hidden="true"></i> Notes <em class="is-required">required</em></label>
-              <textarea id="delineationNotes" rows="4"
+              <label for="delineationNotes" class="d-field-label"><i class="bi bi-binoculars-fill" aria-hidden="true"></i> Field observations <em>optional</em></label>
+              <p class="d-field-help" id="delineationNotesHelp">What you saw on the ground. It helps the expert check this area.</p>
+              {{-- Quick starts: each adds a labelled line to fill in (workspace-scripts, data-notes-prompt). --}}
+              <div class="notes-prompts" role="group" aria-label="Add a line about">
+                <button type="button" class="notes-prompt" data-notes-prompt="Visited"><i class="bi bi-calendar-event" aria-hidden="true"></i> When I visited</button>
+                <button type="button" class="notes-prompt" data-notes-prompt="Tree condition"><i class="bi bi-tree" aria-hidden="true"></i> Tree condition</button>
+                <button type="button" class="notes-prompt" data-notes-prompt="Threats seen"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Threats seen</button>
+              </div>
+              <textarea id="delineationNotes" rows="4" maxlength="5000" aria-describedby="delineationNotesHelp"
                 style="width:100%;padding:10px;border:1px solid var(--bd-d4dfd4, #d4dfd4);border-radius:10px;background:var(--bg-f8faf7, #f8faf7);color:var(--fg-182918, #182918);resize:none;overflow-y:auto;"
-                placeholder="Fill in information about this delineated feature"></textarea>
+                placeholder="e.g. Visited 12 Nov at low tide. Tall Rhizophora along the river; a few trees cut near the road; young Avicennia planted last year."></textarea>
             </div>
             @if(Auth::user()->isExpert())
               <div id="expertReviewActions" class="expert-review-actions" style="display:none;">
