@@ -428,30 +428,14 @@
       isolation: isolate;
     }
 
-    /* Hero photo: slow Ken Burns zoom, nudged by the mouse (--px/--py set in JS). */
+    /* Hero photo. Kept still: a moving full-screen photo under the blurred badges cost frames on slow laptops. */
     .hero-bg {
       position: absolute;
-      inset: -40px;
+      inset: 0;
       background-image: url("{{ asset('images/mangrove-login.jpg') }}");
       background-size: cover;
       background-position: center center;
-      transform: translate3d(calc(var(--px, 0) * -18px), calc(var(--py, 0) * -14px), 0);
-      transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
       z-index: 0;
-    }
-
-    .hero-bg::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: inherit;
-      background-size: cover;
-      animation: kenBurns 28s ease-in-out infinite alternate;
-    }
-
-    @keyframes kenBurns {
-      from { transform: scale(1.02); }
-      to { transform: scale(1.14) translate(-1.5%, -1%); }
     }
 
     .hero-overlay {
@@ -1976,35 +1960,6 @@
         linear-gradient(180deg, rgba(10, 32, 20, 0.72) 0%, rgba(12, 38, 24, 0.82) 50%, rgba(9, 28, 17, 0.94) 100%);
     }
 
-    .hero-particles {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 1;
-      pointer-events: none;
-    }
-
-    .hero-glow {
-      position: absolute;
-      width: 520px;
-      height: 520px;
-      left: 0;
-      top: 0;
-      margin: -260px 0 0 -260px;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(74, 222, 128, 0.16) 0%, transparent 65%);
-      transform: translate3d(var(--gx, 50vw), var(--gy, 40vh), 0);
-      transition: transform 0.25s ease-out, opacity 0.4s ease;
-      z-index: 1;
-      pointer-events: none;
-      opacity: 0;
-    }
-
-    .hero-section:hover .hero-glow {
-      opacity: 1;
-    }
-
     .hero-waves {
       position: absolute;
       left: 0;
@@ -2023,32 +1978,26 @@
       height: 100%;
     }
 
+    /* Static waves (they used to drift forever). */
     .hero-waves .wave-back {
       fill: rgba(30, 158, 98, 0.22);
-      animation: waveDrift 16s linear infinite;
+      transform: translateX(-25%);
     }
 
     .hero-waves .wave-front {
       fill: var(--bg-f7faf7, #f7faf7);
-      animation: waveDrift 10s linear infinite reverse;
     }
 
-    @keyframes waveDrift {
-      from { transform: translateX(0); }
-      to { transform: translateX(-50%); }
-    }
-
-    /* Staggered entrance for the hero copy. */
+    /* Staggered entrance for the hero copy: runs once, opacity/transform only (no blur filter). */
     .hero-enter {
       opacity: 0;
-      transform: translateY(26px);
-      filter: blur(6px);
-      animation: heroEnter 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      animation-delay: calc(var(--d, 0) * 120ms + 150ms);
+      transform: translateY(18px);
+      animation: heroEnter 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation-delay: calc(var(--d, 0) * 80ms + 100ms);
     }
 
     @keyframes heroEnter {
-      to { opacity: 1; transform: none; filter: blur(0); }
+      to { opacity: 1; transform: none; }
     }
 
     /* Rotating word in the headline. */
@@ -2082,37 +2031,6 @@
     .hero-rotator > span.out {
       opacity: 0;
       transform: translateY(-105%);
-    }
-
-    .hero-title-highlight {
-      background-size: 200% auto;
-      animation: shimmerText 6s linear infinite;
-    }
-
-    @keyframes shimmerText {
-      to { background-position: 200% center; }
-    }
-
-    .btn-hero-primary {
-      position: relative;
-      overflow: hidden;
-    }
-
-    .btn-hero-primary::after {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: -60%;
-      width: 40%;
-      height: 100%;
-      background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.35), transparent);
-      transform: skewX(-20deg);
-      animation: btnShine 4.5s ease-in-out infinite 2s;
-    }
-
-    @keyframes btnShine {
-      0%, 70% { left: -60%; }
-      100% { left: 130%; }
     }
 
     /* Phones: Get Started and Explore Map side by side, sharing the width equally. */
@@ -2212,49 +2130,10 @@
       transform: none;
     }
 
-    /* Feature cards: 3D tilt (--rx/--ry) and a spotlight that follows the cursor (--mx/--my). */
-    .features-grid {
-      perspective: 1200px;
-    }
-
-    .feature-card.tilting {
-      transition: transform 0.08s linear, box-shadow 0.28s ease, border-color 0.28s ease;
-    }
-
+    /* Feature cards: a simple lift on hover. */
     .feature-card:hover {
-      transform: translateY(-5px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+      transform: translateY(-4px);
     }
-
-    .feature-card::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      border-radius: inherit;
-      background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), rgba(30, 158, 98, 0.1), transparent 45%);
-      opacity: 0;
-      transition: opacity 0.3s ease;
-      pointer-events: none;
-    }
-
-    .feature-card:hover::after {
-      opacity: 1;
-    }
-
-    .feature-card > * {
-      position: relative;
-      z-index: 1;
-    }
-
-    .feature-points li {
-      transition: transform 0.25s ease;
-    }
-
-    .feature-card:hover .feature-points li {
-      transform: translateX(4px);
-    }
-
-    .feature-card:hover .feature-points li:nth-child(2) { transition-delay: 40ms; }
-    .feature-card:hover .feature-points li:nth-child(3) { transition-delay: 80ms; }
 
     /* How it works: interactive step-through. */
     .how-section {
@@ -2384,11 +2263,6 @@
         linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
         linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
       background-size: 32px 32px;
-      animation: gridPan 20s linear infinite;
-    }
-
-    @keyframes gridPan {
-      to { background-position: 32px 32px; }
     }
 
     .how-panel {
@@ -2501,7 +2375,7 @@
       to { transform: scaleY(1); }
     }
 
-    /* Impact cards: big animated figures and a slow aurora behind them. */
+    /* Impact cards: big figures over a still glow. */
     .impact-section {
       overflow: hidden;
     }
@@ -2515,12 +2389,7 @@
       left: -200px;
       border-radius: 50%;
       background: radial-gradient(circle, rgba(74, 222, 128, 0.14), transparent 60%);
-      animation: aurora 18s ease-in-out infinite alternate;
       pointer-events: none;
-    }
-
-    @keyframes aurora {
-      to { transform: translate(60vw, 300px); }
     }
 
     .impact-grid {
@@ -2665,11 +2534,6 @@
       .hero-enter, .scroll-cue {
         opacity: 1;
         transform: none;
-        filter: none;
-      }
-
-      .hero-particles, .hero-glow {
-        display: none;
       }
     }
   </style>
@@ -2744,8 +2608,6 @@
   <section class="hero-section" id="overview">
     <div class="hero-bg" aria-hidden="true"></div>
     <div class="hero-overlay"></div>
-    <canvas class="hero-particles" id="heroParticles" aria-hidden="true"></canvas>
-    <div class="hero-glow" aria-hidden="true"></div>
     <div class="hero-content">
       <div class="hero-eyebrow hero-enter" style="--d:0">
         <span class="pulse-dot"></span>
@@ -3678,6 +3540,17 @@
       return node;
     }
 
+    // "Rhizophora (highly suitable), Nypa (moderately suitable)": each genus with its own rating, best first.
+    function ratedGeneraText(rec) {
+      const ratings = Array.isArray(rec.genus_ratings) && rec.genus_ratings.length ? rec.genus_ratings : null;
+      if (ratings) {
+        return ratings
+          .map(r => r.suitability_label ? `${r.genus} (${String(r.suitability_label).toLowerCase()})` : r.genus)
+          .join(', ');
+      }
+      return (Array.isArray(rec.recommended_genera) ? rec.recommended_genera : []).join(', ');
+    }
+
     function recommendationPopup(rec) {
       const color = SUITABILITY_COLORS[rec.suitability] || '#7a9a7a';
       const genera = Array.isArray(rec.recommended_genera) ? rec.recommended_genera : [];
@@ -3689,7 +3562,7 @@
       return el('div', { className: 'rec-popup' }, [
         el('strong', { textContent: rec.name || 'Planting recommendation' }),
         el('div', { className: 'rec-suit', style: `color:${color}` }, [el('i'), el('span', { textContent: rec.suitability_label || rec.suitability })]),
-        el('div', { textContent: genera.length ? `Recommended genus: ${genera.join(', ')}` : 'Not suitable for planting' }),
+        el('div', { textContent: genera.length ? `Recommended genus: ${ratedGeneraText(rec)}` : 'Not suitable for planting' }),
         rec.recommendation?.trim() && el('div', { className: 'rec-text', textContent: rec.recommendation.trim() }),
         meta && el('div', { className: 'rec-meta', textContent: meta }),
       ]);
@@ -3715,8 +3588,9 @@
 
     function drawSavedDelineations() {
       (Array.isArray(savedDelineations) ? savedDelineations : []).forEach((record) => {
-        // One pin per delineation (AI delineations can have many small areas), on its largest shape.
-        let pinTarget = null;
+        // One pin per barangay the delineation covers (AI delineations can have many small areas, and a big
+        // drone survey can span two barangays, e.g. Ingan and Calag-itan), each on that barangay's largest shape.
+        const pinTargets = new Map();
 
         (Array.isArray(record.features) ? record.features : []).forEach((feature) => {
           let shape = null;
@@ -3739,21 +3613,26 @@
 
           const position = pinPosition(feature, shape);
           const size = shapeSize(feature, shape);
-          if (position && (!pinTarget || size > pinTarget.size)) {
-            pinTarget = { feature, shape, position, size };
+          const place = feature.location || '';
+          const best = pinTargets.get(place);
+          if (position && (!best || size > best.size)) {
+            pinTargets.set(place, { feature, shape, position, size });
           }
         });
 
-        if (!pinTarget) return;
-        const { feature, shape, position } = pinTarget;
-        // The pin stands for the whole record, so show the record's total area.
-        const pinFeature = Number(record.area_ha) > 0 ? { ...feature, area_ha: record.area_ha } : feature;
-        const pin = L.marker(position, { icon: pinIcon, title: record.name || 'Approved delineation', riseOnHover: true }).addTo(pinLayer);
-        pin.bindTooltip(record.name || 'Approved delineation', { direction: 'top' });
-        pin.on('click', (e) => {
-          if (e && e.originalEvent) L.DomEvent.stopPropagation(e);
-          pin.closeTooltip();
-          showDelineationDetails(record, pinFeature, shape || pin);
+        const several = pinTargets.size > 1;
+        pinTargets.forEach(({ feature, shape, position }) => {
+          // The pin stands for the whole record, so show the record's total area.
+          const pinFeature = Number(record.area_ha) > 0 ? { ...feature, area_ha: record.area_ha } : feature;
+          const name = record.name || 'Approved delineation';
+          const pin = L.marker(position, { icon: pinIcon, title: name, riseOnHover: true }).addTo(pinLayer);
+          const tooltip = several && feature.location ? `${name} · ${feature.location}` : name;
+          pin.bindTooltip(tooltip.replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`), { direction: 'top' });
+          pin.on('click', (e) => {
+            if (e && e.originalEvent) L.DomEvent.stopPropagation(e);
+            pin.closeTooltip();
+            showDelineationDetails(record, pinFeature, shape || pin);
+          });
         });
       });
     }
@@ -3863,7 +3742,7 @@
           const genera = Array.isArray(rec.recommended_genera) ? rec.recommended_genera : [];
           return el('div', { className: 'd-rec', style: `--rec-color:${SUITABILITY_COLORS[rec.suitability] || '#7a9a7a'}` }, [
             el('strong', { textContent: rec.suitability_label || rec.suitability }),
-            el('div', { textContent: genera.length ? `Plant: ${genera.join(', ')}` : 'Not suitable for planting' }),
+            el('div', { textContent: genera.length ? `Plant: ${ratedGeneraText(rec)}` : 'Not suitable for planting' }),
             rec.recommendation?.trim() && el('p', { textContent: rec.recommendation.trim() }),
             rec.expert_name && el('div', { className: 'd-empty', style: 'margin:4px 0 0;', textContent: `By ${rec.expert_name}` }),
           ]);
@@ -4028,7 +3907,6 @@
   <script>
     (() => {
       const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
       document.documentElement.classList.add('js-motion');
 
       // Scroll progress bar, condensed nav and active nav link.
@@ -4125,103 +4003,6 @@
           fit();
           setTimeout(() => prev.classList.remove('out'), 600);
         }, 2800);
-      }
-
-      // Hero parallax and cursor glow.
-      const hero = document.querySelector('.hero-section');
-      const heroBg = hero && hero.querySelector('.hero-bg');
-      const heroGlow = hero && hero.querySelector('.hero-glow');
-      if (hero && finePointer && !reduceMotion) {
-        hero.addEventListener('pointermove', event => {
-          const rect = hero.getBoundingClientRect();
-          const x = (event.clientX - rect.left) / rect.width - 0.5;
-          const y = (event.clientY - rect.top) / rect.height - 0.5;
-          heroBg.style.setProperty('--px', x.toFixed(3));
-          heroBg.style.setProperty('--py', y.toFixed(3));
-          heroGlow.style.setProperty('--gx', (event.clientX - rect.left) + 'px');
-          heroGlow.style.setProperty('--gy', (event.clientY - rect.top) + 'px');
-        });
-        hero.addEventListener('pointerleave', () => {
-          heroBg.style.setProperty('--px', 0);
-          heroBg.style.setProperty('--py', 0);
-        });
-      }
-
-      // Hero particles: drifting glowing motes, like fireflies over the mangroves.
-      const canvas = document.getElementById('heroParticles');
-      if (canvas && hero && !reduceMotion) {
-        const ctx = canvas.getContext('2d');
-        let width = 0, height = 0, motes = [], running = true;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-        function resize() {
-          width = hero.clientWidth;
-          height = hero.clientHeight;
-          canvas.width = width * dpr;
-          canvas.height = height * dpr;
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          const count = Math.round(Math.min(70, width / 18));
-          motes = Array.from({ length: count }, () => ({
-            x: Math.random() * width,
-            y: Math.random() * height,
-            r: Math.random() * 2.2 + 0.6,
-            vx: (Math.random() - 0.5) * 0.25,
-            vy: -(Math.random() * 0.35 + 0.08),
-            phase: Math.random() * Math.PI * 2,
-            hue: Math.random() < 0.75 ? '134, 239, 172' : '253, 230, 138',
-          }));
-        }
-
-        function frame(time) {
-          if (!running) return;
-          ctx.clearRect(0, 0, width, height);
-          motes.forEach(m => {
-            m.x += m.vx + Math.sin(time / 1800 + m.phase) * 0.15;
-            m.y += m.vy;
-            if (m.y < -10) { m.y = height + 10; m.x = Math.random() * width; }
-            if (m.x < -10) m.x = width + 10;
-            if (m.x > width + 10) m.x = -10;
-            const alpha = 0.35 + Math.sin(time / 600 + m.phase) * 0.3;
-            ctx.beginPath();
-            ctx.fillStyle = `rgba(${m.hue}, ${Math.max(0.05, alpha)})`;
-            ctx.shadowColor = `rgba(${m.hue}, 0.9)`;
-            ctx.shadowBlur = 8;
-            ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
-            ctx.fill();
-          });
-          requestAnimationFrame(frame);
-        }
-
-        resize();
-        window.addEventListener('resize', resize);
-        // Only animate while the hero is on screen.
-        new IntersectionObserver(([entry]) => {
-          const wasRunning = running;
-          running = entry.isIntersecting;
-          if (running && !wasRunning) requestAnimationFrame(frame);
-        }).observe(hero);
-        requestAnimationFrame(frame);
-      }
-
-      // Feature cards: 3D tilt and spotlight.
-      if (finePointer && !reduceMotion) {
-        document.querySelectorAll('.feature-card').forEach(card => {
-          card.addEventListener('pointermove', event => {
-            const rect = card.getBoundingClientRect();
-            const x = (event.clientX - rect.left) / rect.width;
-            const y = (event.clientY - rect.top) / rect.height;
-            card.classList.add('tilting');
-            card.style.setProperty('--ry', ((x - 0.5) * 8).toFixed(2) + 'deg');
-            card.style.setProperty('--rx', ((0.5 - y) * 8).toFixed(2) + 'deg');
-            card.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
-            card.style.setProperty('--my', (y * 100).toFixed(1) + '%');
-          });
-          card.addEventListener('pointerleave', () => {
-            card.classList.remove('tilting');
-            card.style.setProperty('--rx', '0deg');
-            card.style.setProperty('--ry', '0deg');
-          });
-        });
       }
 
       // How it works: tabs that auto-advance, pause on hover/focus, and follow arrow keys.

@@ -104,6 +104,7 @@ class PublicController extends Controller
             'suitability' => $recommendation->suitability,
             'suitability_label' => PlantingRecommendation::SUITABILITY_LEVELS[$recommendation->suitability] ?? $recommendation->suitability,
             'recommended_genera' => $recommendation->recommended_genera ?? [],
+            'genus_ratings' => $recommendation->genusRatings(),
             'recommendation' => $recommendation->recommendation,
             'expert_name' => $recommendation->user?->name,
             'updated_at' => $recommendation->updated_at?->toIso8601String(),

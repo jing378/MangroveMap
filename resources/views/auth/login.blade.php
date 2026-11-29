@@ -367,27 +367,67 @@
             margin-bottom: 10px;
         }
 
-        .hero-sub {
-            color: rgba(226, 232, 240, 0.92);
-            font-size: 13px;
-            line-height: 1.55;
+        /* One line on who does what, then the system's three steps in order. */
+        .hero-tagline {
+            color: rgba(226, 232, 240, 0.95);
+            font-size: 15px;
+            font-weight: 600;
+            line-height: 1.5;
         }
 
-        .hero-meta {
-            margin-top: 14px;
+        .hero-steps {
+            list-style: none;
+            margin: 16px 0 0;
+            padding: 0;
             display: flex;
             flex-wrap: wrap;
+            align-items: center;
             gap: 8px;
         }
 
-        .chip {
-            padding: 8px 10px;
+        .hero-steps li {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 5px 11px 5px 5px;
+            white-space: nowrap;
             border-radius: 999px;
             border: 1px solid rgba(255, 255, 255, 0.18);
             background: rgba(255, 255, 255, 0.10);
             color: rgba(255, 255, 255, 0.92);
             font-size: 12px;
             font-weight: 700;
+        }
+
+        .hero-steps .step-num {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(46, 204, 113, 0.9);
+            color: rgba(var(--fg-0b2416-rgb, 11, 36, 22), 1);
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        /* Steps stay on one line; where the panel is too narrow they wrap and the arrows hide. */
+        .hero-copy {
+            container-type: inline-size;
+        }
+
+        @container (max-width: 470px) {
+            .hero-steps .step-arrow {
+                display: none;
+            }
+        }
+
+        .hero-steps .step-arrow {
+            padding: 0;
+            border: 0;
+            background: none;
+            color: rgba(255, 255, 255, 0.55);
         }
 
         /* ===== RESPONSIVE STYLES - RIGHT PANEL DISAPPEARS ON MOBILE ===== */
@@ -490,8 +530,8 @@
                 font-size: 20px;
             }
 
-            .hero-sub {
-                font-size: 12px;
+            .hero-tagline {
+                font-size: 13px;
             }
 
             .hero-copy {
@@ -511,15 +551,14 @@
                 <div class="hero-title">
                     Web-Based Mangrove Extent Mapping, Genus Classification, and Expert-Based Planting Suitability Recommendation System
                 </div>
-                <div class="hero-sub">
-                    A single platform for mapping mangrove extent, classifying genus, and providing expert-based
-                    planting suitability recommendations.
-                </div>
-                <div class="hero-meta" aria-label="Key modules">
-                    <span class="chip">Extent mapping</span>
-                    <span class="chip">Genus classifier</span>
-                    <span class="chip">Suitability recommender</span>
-                </div>
+                <div class="hero-tagline">Residents map it. AI classifies it. Experts decide where to plant.</div>
+                <ol class="hero-steps" aria-label="How it works">
+                    <li><span class="step-num">1</span>Map extent</li>
+                    <li class="step-arrow" aria-hidden="true">&rarr;</li>
+                    <li><span class="step-num">2</span>Classify genus</li>
+                    <li class="step-arrow" aria-hidden="true">&rarr;</li>
+                    <li><span class="step-num">3</span>Recommend planting</li>
+                </ol>
             </div>
         </div>
     </div>
@@ -538,7 +577,7 @@
                     <div class="logo-section">
                         <div class="logo-text">Sign In</div>
                     </div>
-                    <p class="login-subtitle">Sign in to access mapping, classification, and planting recommendations.</p>
+                    <p class="login-subtitle">Welcome back! Sign in to continue to MangroveMap.</p>
                 </div>
 
                 @if(session('status'))

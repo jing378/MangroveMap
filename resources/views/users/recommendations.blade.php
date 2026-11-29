@@ -60,12 +60,7 @@
             opacity: .8;
             cursor: default;
         }
-        .rec-genus-group {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-        .rec-genus-group .genus-pill-btn:disabled {
+        #recGenusGroup .genus-pill-btn:disabled {
             cursor: default;
             opacity: .6;
         }
@@ -190,10 +185,111 @@
             background: currentColor;
         }
 
+        /* Viewing: one row per recommended genus, best first, name on the left (a chip that opens the genus
+           photo card) and its rating on the right. */
         #recGeneraView {
             display: flex;
-            flex-wrap: wrap;
+            flex-direction: column;
             gap: 6px;
+            width: 100%;
+        }
+
+        /* Each recommended genus with its own suitability: a genus chip beside its suitability pill (view)
+           or its .rec-input select (edit). */
+        .rec-rated-genus,
+        .rec-genus-rating {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .rec-rated-genus {
+            justify-content: space-between;
+            padding: 6px 8px;
+            border: 1px solid var(--bd-e0e8e0, #e0e8e0);
+            border-radius: 10px;
+            background: var(--bg-f5f7f6, #f5f7f6);
+        }
+
+        /* Keep "Rhizophora (Bakawan)" and "Highly suitable" on one line each: the chip shrinks with an
+           ellipsis instead of breaking mid-word, the rating never wraps. */
+        .rec-rated-genus .genus-info-chip {
+            flex: 0 1 auto;
+            min-width: 0;
+        }
+
+        .rec-rated-genus .genus-info-chip i {
+            flex: none;
+        }
+
+        .rec-genus-name {
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .rec-genus-view-info[hidden] {
+            display: none;
+        }
+
+        .rec-genus-rating .genus-tag {
+            display: inline-block;
+            flex: 0 1 auto;
+            min-width: 0;
+            margin: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .rec-rated-genus .rec-suitability-pill {
+            flex: 0 0 auto;
+            white-space: nowrap;
+        }
+
+        .rec-genus-ratings {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .rec-genus-ratings[hidden] {
+            display: none;
+        }
+
+        /* Chip on the left at its own size, a compact select on the right (same look as .rec-input). */
+        .rec-genus-rating {
+            justify-content: space-between;
+        }
+
+        .rec-genus-rating .rec-input {
+            flex: 0 0 150px;
+            width: 150px;
+            padding: 6px 8px;
+            font-size: 12px;
+        }
+
+        /* .rec-field > label (block) would stack the checkbox over its text; keep the shared option row. */
+        .rec-field > label.boundary-record-option {
+            display: flex;
+            margin: 6px 0 0;
+            color: inherit;
+        }
+
+        /* "None — not suitable" under the genus picker, set apart from the genera by a thin line. */
+        .rec-field > label.rec-not-suitable-option {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid var(--bd-e0e8e0, #e0e8e0);
+        }
+
+        #recommendationForm .d-field-help {
+            margin: 0 0 6px;
+            font-size: 12px;
+            line-height: 1.4;
+            color: var(--fg-5b7864, #5b7864);
         }
 
         /* Editing a saved recommendation (setAreaEditFocus), laid out by section like a delineation's edit:
@@ -225,7 +321,6 @@
         body.is-area-editing #recEditingNote { order: 1; margin: 0; }
         body.is-area-editing #recAreaSection { order: 2; display: block; }
         body.is-area-editing #recNameField { order: 3; margin: 0; }
-        body.is-area-editing #recSuitabilityField { order: 4; margin: 0; }
         body.is-area-editing #recGenusField { order: 5; margin: 0; }
         body.is-area-editing #recRecommendationField { order: 6; margin: 0; }
         body.is-area-editing #recSiteNotesField { order: 7; margin: 0; }
@@ -246,6 +341,8 @@
 @endsection
 
 @section('content')
+{{-- window.GenusInfo: genus photo + description cards (picker ⓘ buttons and the saved recommendation's genera). --}}
+@include('partials.genus-info')
 <div class="enduser-workspace">
     <div class="view on" id="v-map">
       <div class="main">
@@ -328,25 +425,27 @@
               <input id="recName" class="rec-input" type="text" maxlength="191" placeholder="e.g. Brgy. San Isidro mudflat">
             </div>
 
-            <div class="rec-field d-field rec-edit-only" id="recSuitabilityField">
-              <label for="recSuitability" class="d-field-label"><i class="bi bi-clipboard2-check-fill" aria-hidden="true"></i> Planting suitability <em class="is-required">required</em></label>
-              <select id="recSuitability" class="rec-input">
-                <option value="" disabled selected>Select suitability</option>
-                @foreach ($suitabilityLevels as $key => $label)
-                  <option value="{{ $key }}">{{ $label }}</option>
-                @endforeach
-              </select>
-            </div>
-
             <div class="rec-field d-field rec-edit-only" id="recGenusField">
+              {{-- No separate suitability picker: each genus is rated below, and the area's suitability (which
+                   colours it on the map) is the best of those (recommendation-scripts, syncOverallFromGenera). Only
+                   "not suitable" is chosen for the whole area, with #recNotSuitable under the genus buttons.
+                   #recSuitability holds the value that is saved. --}}
               <span class="d-field-label"><i class="bi bi-tree-fill" aria-hidden="true"></i> Recommended mangrove genus <em class="is-required">required</em></span>
+              <input type="hidden" id="recSuitability" value="">
               {{-- Main genera first; the rest behind "More genera" (partials.genus-more). --}}
-              <div class="rec-genus-group" id="recGenusGroup" data-genus-picker>
+              {{-- Same layout as the Delineate picker: two columns, an ⓘ beside each genus opens its photo and
+                   description (partials/genus-info) in #recGenusPickerInfo. --}}
+              <div class="genus-grid" id="recGenusGroup" data-genus-picker>
                 @foreach ($recommendedGenera as $genus)
-                  <button type="button" class="genus-pill-btn {{ \App\Support\MangroveGenera::isMore($genus) ? 'is-more' : '' }}" data-genus="{{ $genus }}" aria-pressed="false"></button>
+                  <span class="genus-pick {{ \App\Support\MangroveGenera::isMore($genus) ? 'is-more' : '' }}">
+                    <button type="button" class="genus-pill-btn" data-genus="{{ $genus }}" aria-pressed="false"></button>
+                    <button type="button" class="genus-info-btn" data-genus-info="{{ $genus }}" aria-label="What does {{ $genus }} look like?" title="What does it look like?"><i class="bi bi-info-circle"></i></button>
+                  </span>
                 @endforeach
                 @include('partials.genus-more', ['count' => \App\Support\MangroveGenera::moreCount()])
               </div>
+              <div id="recGenusPickerInfo" hidden style="margin:8px 0 0;"></div>
+              <script>GenusInfo.bindInfoButtons(document.getElementById('recGenusGroup'), document.getElementById('recGenusPickerInfo'));</script>
               <div class="rec-genus-add">
                 <input id="recCustomGenusInput" class="rec-input" type="text" maxlength="80"
                   placeholder="Or type another genus..." aria-label="Other recommended mangrove genus">
@@ -356,6 +455,13 @@
                 </button>
               </div>
               <div id="recSelectedGenera" aria-live="polite"></div>
+              {{-- One suitability per ticked genus (recommendation-scripts, renderGenusRatings); the area's
+                   planting suitability follows the best of them. --}}
+              <div id="recGenusRatings" class="rec-genus-ratings" hidden></div>
+              <label class="boundary-record-option rec-not-suitable-option">
+                <input type="checkbox" id="recNotSuitable">
+                <span><strong>None — not suitable for planting</strong><small>No genus should be planted in this area.</small></span>
+              </label>
             </div>
 
             <div class="rec-field d-field rec-edit-only" id="recRecommendationField">

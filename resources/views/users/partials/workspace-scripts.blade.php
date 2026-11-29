@@ -440,6 +440,20 @@
       const featureSize = f => Number(f?.area_ha) || extractPoints(f?.coords).length * 1e-9;
       const pinFeature = features.reduce((best, f) => (!best || featureSize(f) > featureSize(best) ? f : best), null) || feature;
       const [lat, lng] = getFeatureCenter(pinFeature);
+      // One more pin per other barangay the record covers (a big drone survey can span two, e.g. Ingan and
+      // Calag-itan), each on that barangay's largest area; the record's main pin stays first.
+      const largestByPlace = new Map();
+      features.forEach(f => {
+        const place = f?.location || '';
+        const best = largestByPlace.get(place);
+        if (!best || featureSize(f) > featureSize(best)) largestByPlace.set(place, f);
+      });
+      const pins = [pinFeature, ...[...largestByPlace.values()].filter(f => f && f !== pinFeature)]
+        .filter(Boolean)
+        .map(f => {
+          const [pinLat, pinLng] = getFeatureCenter(f);
+          return { feature: f, lat: pinLat, lng: pinLng, location: f.location || null };
+        });
       const review = getDelineationStatus(record);
       return {
         id: record.id,
@@ -448,6 +462,7 @@
         feature,
         lat,
         lng,
+        pins: pins.length ? pins : [{ feature: pinFeature, lat, lng, location: null }],
         area: formatFeatureArea(feature),
         status: review.label,
         genus: (isExpertUser && record.user?.name)
@@ -611,12 +626,25 @@
     mainMap.getPane('plantingRecommendationPane').style.zIndex = 390;
     const plantingRecommendationLayer = L.layerGroup();
 
+    // Each recommended genus with its own suitability (genus_ratings, best first), e.g. Rhizophora · Highly
+    // suitable, Nypa · Moderately suitable. Plain genus tags when there are no ratings.
+    function ratedGeneraHtml(rec, emptyText) {
+      const ratings = Array.isArray(rec.genus_ratings) && rec.genus_ratings.length
+        ? rec.genus_ratings
+        : (Array.isArray(rec.recommended_genera) ? rec.recommended_genera : []).map(genus => ({ genus }));
+      if (!ratings.length) return `<span style="color:#9ab0a0;font-style:italic;">${emptyText}</span>`;
+      return ratings.map(({ genus, suitability, suitability_label }) => {
+        const color = PLANTING_SUITABILITY_COLORS[suitability];
+        const level = color
+          ? ` <span class="planting-genus-level" style="color:${color};"><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${color};margin:0 3px 1px 0;"></span>${escapeHtml(suitability_label || suitability)}</span>`
+          : '';
+        return `<span style="display:inline-block;margin:2px 6px 2px 0;"><span class="genus-tag">${getGenusDisplayLabel(genus)}</span>${level}</span>`;
+      }).join('');
+    }
+
     function plantingRecommendationPopupHtml(rec) {
       const color = PLANTING_SUITABILITY_COLORS[rec.suitability] || '#7a9a7a';
-      const genera = Array.isArray(rec.recommended_genera) ? rec.recommended_genera : [];
-      const generaHtml = genera.length
-        ? genera.map(g => `<span class="genus-tag">${getGenusDisplayLabel(g)}</span>`).join(' ')
-        : '<span style="color:#9ab0a0;font-style:italic;">None (not suitable for planting)</span>';
+      const generaHtml = ratedGeneraHtml(rec, 'None (not suitable for planting)');
       const source = rec.delineation_id
         ? `Approved delineation: ${escapeHtml(rec.delineation_name || `#${rec.delineation_id}`)}`
         : 'Area drawn by expert';
@@ -704,17 +732,22 @@
         popupAnchor: [0, -26],
         tooltipAnchor: [0, -24],
       });
-      const p = L.marker([z.lat, z.lng], { icon: locationIcon, title: z.name, riseOnHover: true });
-      // Not on the map yet in the year chosen on the slider (still kept in `polys`, which is indexed like `zones`).
-      if (!mapTimelineHides(z.created_year)) p.addTo(zoneMarkerLayer);
-
-      p.bindTooltip(`${z.name} · Mangrove location`, { direction: 'top' });
-      p.on('click', (e) => {
-        if (drawingMode) return;
-        if (e && e.originalEvent) L.DomEvent.stopPropagation(e);
-        selectZone(i);
+      // One pin per barangay the record covers (zoneFromRecord); `polys` keeps the main (first) one, indexed
+      // like `zones`. Clicking a pin opens the area it stands on.
+      const markers = z.pins.map(pin => {
+        const p = L.marker([pin.lat, pin.lng], { icon: locationIcon, title: z.name, riseOnHover: true });
+        // Not on the map yet in the year chosen on the slider.
+        if (!mapTimelineHides(z.created_year)) p.addTo(zoneMarkerLayer);
+        const place = z.pins.length > 1 && pin.location ? pin.location : 'Mangrove location';
+        p.bindTooltip(`${escapeHtml(z.name)} · ${escapeHtml(place)}`, { direction: 'top' });
+        p.on('click', (e) => {
+          if (drawingMode) return;
+          if (e && e.originalEvent) L.DomEvent.stopPropagation(e);
+          selectZone(i, pin.feature);
+        });
+        return p;
       });
-      polys.push(p);
+      polys.push(markers[0]);
     });
     }
     renderZoneMarkers();
@@ -1205,12 +1238,14 @@
 
     initBottomSheetGestures();
 
-    function selectZone(i) {
+    // pinFeature: the area under the clicked pin (a record can have a pin per barangay), opened instead of
+    // the record's first area.
+    function selectZone(i, pinFeature = null) {
       if (rejectedRevisionIndex >= 0) {
         cancelRejectedDelineationRevision(false);
       }
       if (boundaryEdit) {
-        if (!confirmDiscardBoundaryEdit(() => selectZone(i))) return;
+        if (!confirmDiscardBoundaryEdit(() => selectZone(i, pinFeature))) return;
         cancelBoundaryEdit(false);
       }
       document.getElementById('boundaryEditActions')?.style.setProperty('display', 'none');
@@ -1220,7 +1255,11 @@
       document.querySelectorAll('.zone-row').forEach((r, j) => r.classList.toggle('sel', j === i));
 
       if (z?.id) {
-        const featureIndex = drawnFeatures.findIndex(f => f.delineation_id === z.id);
+        const pinKey = pinFeature?.coords ? featureGeometryKey(pinFeature) : null;
+        const pinIndex = pinKey
+          ? drawnFeatures.findIndex(f => f.delineation_id === z.id && featureGeometryKey(f) === pinKey)
+          : -1;
+        const featureIndex = pinIndex >= 0 ? pinIndex : drawnFeatures.findIndex(f => f.delineation_id === z.id);
         if (featureIndex >= 0) {
           selectDrawnFeature(featureIndex);
           return;
@@ -1275,10 +1314,7 @@
 
       const blocks = entries.map(entry => {
         const color = PLANTING_SUITABILITY_COLORS[entry.suitability] || '#7a9a7a';
-        const genera = Array.isArray(entry.recommended_genera) ? entry.recommended_genera : [];
-        const generaHtml = genera.length
-          ? genera.map(g => `<span class="genus-tag">${getGenusDisplayLabel(g)}</span>`).join(' ')
-          : '<span style="color:#9ab0a0;font-style:italic;">No genus (not suitable for planting)</span>';
+        const generaHtml = ratedGeneraHtml(entry, 'No genus (not suitable for planting)');
         const byline = entry.expert_name ? ` · by ${escapeHtml(entry.expert_name)}` : '';
         const note = entry.recommendation?.trim()
           ? `<div style="margin-top:4px;color:#4a6a4a;">${escapeHtml(entry.recommendation.trim())}</div>`

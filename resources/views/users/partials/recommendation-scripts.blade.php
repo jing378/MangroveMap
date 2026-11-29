@@ -17,6 +17,9 @@
     const DRAWING_COLOR = '#4ecdc4';
     const SNAP_PIXEL_THRESHOLD = 15;
     const genusLocalNames = @json(\App\Support\MangroveGenera::localNames()); // MangroveGenera::INFO
+    // What one genus can be rated, best first (PlantingRecommendation::GENUS_LEVELS). The area's suitability is
+    // the best of its genera's; "Not suitable" is only for the whole area, with no genus.
+    const GENUS_LEVELS = @json(\App\Models\PlantingRecommendation::GENUS_LEVELS);
 
     // Same location pin as the landing page (.map-pin in workspace-styles), in the given color.
     function locationPinIcon(color) {
@@ -95,6 +98,10 @@
       if (bounds?.isValid()) {
         mainMap.flyToBounds(bounds, { padding: [50, 50], maxZoom: 17, duration: 0.8 });
       }
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
     }
 
     function genusLabelHtml(genus) {
@@ -197,7 +204,8 @@
     const panel = document.getElementById('mapRightPanel');
     const form = document.getElementById('recommendationForm');
     const nameInput = document.getElementById('recName');
-    const suitabilityInput = document.getElementById('recSuitability');
+    const suitabilityInput = document.getElementById('recSuitability'); // hidden: the value that is saved
+    const notSuitableInput = document.getElementById('recNotSuitable');
     const recommendationInput = document.getElementById('recRecommendation');
     const siteNotesInput = document.getElementById('recSiteNotes');
     const genusButtons = [...document.querySelectorAll('#recGenusGroup .genus-pill-btn')];
@@ -257,8 +265,9 @@
     function renderReferenceAreas() {
       referenceLayer.clearLayers();
       referenceAreas.forEach(area => {
-        // One pin per delineation (AI delineations can have many small areas), on its largest polygon.
-        let pinTarget = null;
+        // One pin per barangay the delineation covers (AI delineations can have many small areas, and a big
+        // drone survey can span two barangays), each on that barangay's largest polygon.
+        const pinTargets = new Map();
         area.features.forEach(feature => {
           const polygon = L.polygon(feature.coords, {
             color: REFERENCE_COLOR,
@@ -278,17 +287,21 @@
           const size = Number(feature.area_ha) > 0
             ? Number(feature.area_ha)
             : Math.abs((b.getNorth() - b.getSouth()) * (b.getEast() - b.getWest()));
-          if (!pinTarget || size > pinTarget.size) pinTarget = { feature, polygon, size, selectArea };
+          const place = feature.location || '';
+          const best = pinTargets.get(place);
+          if (!best || size > best.size) pinTargets.set(place, { feature, polygon, size, selectArea });
         });
 
-        if (!pinTarget) return;
-        const { feature, polygon, selectArea } = pinTarget;
-        const marker = L.marker(polygon.getCenter(), { icon: locationPinIcon(REFERENCE_COLOR), title: area.name, riseOnHover: true }).addTo(referenceLayer);
-        marker.bindTooltip(`${area.name} · Approved delineation`, { direction: 'top' });
-        marker.on('click', (e) => {
-          L.DomEvent.stopPropagation(e);
-          zoomToFeatures([feature]);
-          selectArea(e, false);
+        const several = pinTargets.size > 1;
+        pinTargets.forEach(({ feature, polygon, selectArea }) => {
+          const marker = L.marker(polygon.getCenter(), { icon: locationPinIcon(REFERENCE_COLOR), title: area.name, riseOnHover: true }).addTo(referenceLayer);
+          const place = several && feature.location ? feature.location : 'Approved delineation';
+          marker.bindTooltip(`${escapeHtml(area.name)} · ${escapeHtml(place)}`, { direction: 'top' });
+          marker.on('click', (e) => {
+            L.DomEvent.stopPropagation(e);
+            zoomToFeatures([feature]);
+            selectArea(e, false);
+          });
         });
       });
     }
@@ -632,6 +645,9 @@
         name: nameInput.value.trim(),
         suitability: suitabilityInput.value,
         recommended_genera: suitabilityInput.value === 'not_suitable' ? [] : [...draft.genera],
+        genus_suitability: suitabilityInput.value === 'not_suitable'
+          ? {}
+          : Object.fromEntries([...draft.genera].map(genus => [genus, genusLevel(genus)])),
         recommendation: recommendationInput.value.trim(),
         site_notes: siteNotesInput.value.trim(),
       };
@@ -657,6 +673,70 @@
       }).then(ok => { if (ok) proceed(); });
       return false;
     }
+
+    // ---- Suitability per genus ----
+    // A genus without its own rating yet takes the overall one (or "Highly suitable" when that is empty or
+    // "Not suitable"), and keeps it from then on.
+    function defaultGenusLevel() {
+      return GENUS_LEVELS.includes(suitabilityInput.value) ? suitabilityInput.value : GENUS_LEVELS[0];
+    }
+
+    function genusLevel(genus) {
+      if (!draft.genusLevels.has(genus)) draft.genusLevels.set(genus, defaultGenusLevel());
+      return draft.genusLevels.get(genus);
+    }
+
+    // The overall suitability follows the best-rated genus (the server saves it the same way).
+    function syncOverallFromGenera() {
+      if (draft && suitabilityInput.value !== 'not_suitable') {
+        const levels = [...draft.genera].map(genusLevel);
+        suitabilityInput.value = GENUS_LEVELS.find(level => levels.includes(level)) || '';
+      }
+      renderAreaSuitability();
+    }
+
+    // The area's suitability, read-only: the best genus rating, or "not suitable".
+    // Only the "None — not suitable" box shows it while editing; the genus ratings show the rest.
+    function renderAreaSuitability() {
+      notSuitableInput.checked = suitabilityInput.value === 'not_suitable';
+    }
+
+    // Best first, then in the order picked.
+    function generaByLevel(genera, levelOf) {
+      return genera
+        .map((genus, order) => ({ genus, level: levelOf(genus), order }))
+        .sort((a, b) => (GENUS_LEVELS.indexOf(a.level) - GENUS_LEVELS.indexOf(b.level)) || (a.order - b.order));
+    }
+
+    function renderGenusRatings() {
+      const container = document.getElementById('recGenusRatings');
+      if (!container) return;
+      const genera = draft && suitabilityInput.value !== 'not_suitable' ? [...draft.genera] : [];
+      container.hidden = genera.length === 0;
+      const escape = value => String(value).replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
+      const rows = genera.map(genus => {
+        const level = genusLevel(genus);
+        const options = GENUS_LEVELS.map(value =>
+          `<option value="${value}" ${value === level ? 'selected' : ''}>${escape(suitabilityLabels[value] || value)}</option>`).join('');
+        return `<div class="rec-genus-rating">
+            <span class="genus-tag">${genusLabelHtml(genus)}</span>
+            <select class="rec-input" data-genus-level="${encodeURIComponent(genus)}"
+              aria-label="Suitability of ${escape(genus)}" ${draft?.can_edit ? '' : 'disabled'}>${options}</select>
+          </div>`;
+      }).join('');
+      container.innerHTML = genera.length
+        ? `<p class="d-field-help">How suitable is each genus here?</p>${rows}`
+        : '';
+    }
+
+    document.getElementById('recGenusRatings')?.addEventListener('change', event => {
+      const select = event.target.closest('[data-genus-level]');
+      if (!select || !draft?.can_edit) return;
+      draft.genusLevels.set(decodeURIComponent(select.dataset.genusLevel), select.value);
+      syncOverallFromGenera();
+      renderGenusRatings();
+      updatePanelActions();
+    });
 
     function renderGenusButtons() {
       const disabled = !draft?.can_edit || suitabilityInput.value === 'not_suitable';
@@ -686,10 +766,12 @@
         button.addEventListener('click', () => {
           if (!draft?.can_edit) return;
           draft.genera.delete(decodeURIComponent(button.dataset.removeGenus));
+          syncOverallFromGenera();
           renderGenusButtons();
           updatePanelActions();
         });
       });
+      renderGenusRatings();
     }
 
     function addCustomGenus() {
@@ -699,6 +781,7 @@
       const genus = raw.charAt(0).toUpperCase() + raw.slice(1);
       if (![...draft.genera].some(selected => selected.toLowerCase() === genus.toLowerCase())) {
         draft.genera.add(genus);
+        genusLevel(genus); // takes the overall rating as its own
         document.getElementById('recGenusField').classList.remove('input-error');
         renderGenusButtons();
         updatePanelActions();
@@ -718,14 +801,25 @@
     genusButtons.forEach(button => button.addEventListener('click', () => {
       if (!draft?.can_edit) return;
       const genus = button.dataset.genus;
-      draft.genera.has(genus) ? draft.genera.delete(genus) : draft.genera.add(genus);
+      if (draft.genera.has(genus)) {
+        draft.genera.delete(genus);
+      } else {
+        draft.genera.add(genus);
+        draft.genusLevels.delete(genus); // picked again: starts from the overall rating
+        genusLevel(genus);
+      }
+      syncOverallFromGenera();
       document.getElementById('recGenusField').classList.remove('input-error');
       renderGenusButtons();
       updatePanelActions();
     }));
 
-    suitabilityInput.addEventListener('change', () => {
-      suitabilityInput.classList.remove('input-error');
+    // Unticking it brings back the genera picked before, with their ratings.
+    notSuitableInput.addEventListener('change', () => {
+      if (!draft?.can_edit) return;
+      suitabilityInput.value = notSuitableInput.checked ? 'not_suitable' : '';
+      document.getElementById('recGenusField').classList.remove('input-error');
+      syncOverallFromGenera();
       renderGenusButtons();
       updatePanelActions();
     });
@@ -797,9 +891,19 @@
       setRow('recSuitabilityViewRow', !!suitability);
 
       const genera = suitability === 'not_suitable' ? [] : [...draft.genera];
-      document.getElementById('recGeneraView').innerHTML = genera.length
-        ? genera.map(genus => `<span class="genus-tag">${genusLabelHtml(genus)}</span>`).join('')
+      // Each genus is a chip that opens its photo and description (partials/genus-info), like the map's
+      // details panel; the card opens under the list.
+      const generaView = document.getElementById('recGeneraView');
+      generaView.innerHTML = genera.length
+        ? generaByLevel(genera, genusLevel).map(({ genus, level }) => `<span class="rec-rated-genus">`
+          + `<button type="button" class="genus-info-chip" data-genus-info="${escape(genus)}" title="${escape(genus)}: show what it looks like">`
+          + `<span class="rec-genus-name">${genusLabelHtml(genus)}</span><i class="bi bi-chevron-down" aria-hidden="true"></i></button>`
+          + `<span class="rec-suitability-pill" style="--rec-color:${SUITABILITY_COLORS[level] || '#7a9a7a'}">${escape(suitabilityLabels[level] || level)}</span>`
+          + `</span>`).join('') + '<div class="rec-genus-view-info" hidden></div>'
         : '<span style="color:#7a9a7a;">None (not suitable for planting)</span>';
+      if (genera.length && window.GenusInfo) {
+        GenusInfo.bindInfoButtons(generaView, generaView.querySelector('.rec-genus-view-info'));
+      }
       setRow('recGeneraViewRow', !!suitability);
 
       document.getElementById('recRecommendationView').textContent = draft.recommendation || '';
@@ -829,6 +933,8 @@
 
       nameInput.value = draft.name || '';
       suitabilityInput.value = draft.suitability || '';
+      notSuitableInput.disabled = !draft.can_edit;
+      renderAreaSuitability();
       recommendationInput.value = draft.recommendation || '';
       siteNotesInput.value = draft.site_notes || '';
       customGenusInput.value = '';
@@ -852,6 +958,7 @@
         editingArea: false,
         ...nextDraft,
         genera: new Set(nextDraft.recommended_genera || []),
+        genusLevels: new Map((nextDraft.genus_ratings || []).map(rating => [rating.genus, rating.suitability])),
         features: JSON.parse(JSON.stringify(nextDraft.features || [])),
       };
       selectedVertex = null;
@@ -1024,9 +1131,8 @@
         return false;
       };
       if (!values.name) return fail(nameInput, 'Please enter a name for this area.');
-      if (!values.suitability) return fail(suitabilityInput, 'Please select the planting suitability.');
       if (values.suitability !== 'not_suitable' && !values.recommended_genera.length) {
-        return fail(document.getElementById('recGenusField'), 'Select at least one recommended genus, or mark the area as not suitable.');
+        return fail(document.getElementById('recGenusField'), 'Select at least one recommended genus, or tick "Not suitable for planting".');
       }
       return true;
     }

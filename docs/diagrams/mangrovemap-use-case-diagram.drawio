@@ -1,0 +1,99 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="mangrovemapUseCase" name="Use Case">
+    <mxGraphModel dx="1600" dy="1200" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="850" pageHeight="1100" background="#FFFFFF" math="0" shadow="0" adaptiveColors="none">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="v-1" parent="1" style="rounded=0;html=1;whiteSpace=wrap;fillColor=none;verticalAlign=top;align=left;spacingLeft=10;spacingTop=6;fontSize=13;fontStyle=1;" value="MangroveMap" vertex="1"><mxGeometry x="220" y="0" width="1100" height="1110" as="geometry" /></mxCell>
+        <mxCell id="v-2" parent="1" style="endArrow=none;html=1;line;strokeWidth=1;dashed=1;" value="" vertex="1"><mxGeometry x="240" y="115" width="1060" height="10" as="geometry" /></mxCell>
+        <mxCell id="v-3" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=11;fontStyle=1;" value="User" vertex="1"><mxGeometry x="755" y="-190" width="30" height="60" as="geometry" /></mxCell>
+        <mxCell id="v-4" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=11;fontStyle=1;" value="Resident" vertex="1"><mxGeometry x="95" y="470" width="30" height="60" as="geometry" /></mxCell>
+        <mxCell id="v-5" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=11;fontStyle=1;" value="Expert" vertex="1"><mxGeometry x="95" y="965" width="30" height="60" as="geometry" /></mxCell>
+        <mxCell id="v-6" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=11;fontStyle=1;" value="Admin" vertex="1"><mxGeometry x="1440" y="380" width="30" height="60" as="geometry" /></mxCell>
+        <mxCell id="v-7" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=11;fontStyle=1;" value="Super Admin" vertex="1"><mxGeometry x="1440" y="885" width="30" height="60" as="geometry" /></mxCell>
+        <mxCell id="v-8" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=11;fontStyle=1;" value="AI Models&lt;br&gt;(U-Net / YOLO / Roboflow)" vertex="1"><mxGeometry x="545" y="1170" width="30" height="60" as="geometry" /></mxCell>
+        <mxCell id="e-9" edge="1" parent="1" source="v-4" target="v-3" style="endArrow=block;endFill=0;endSize=12;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="110" y="-160" /></Array></mxGeometry></mxCell>
+        <mxCell id="e-10" edge="1" parent="1" source="v-6" target="v-3" style="endArrow=block;endFill=0;endSize=12;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1455" y="-160" /></Array></mxGeometry></mxCell>
+        <mxCell id="e-11" edge="1" parent="1" source="v-5" target="v-4" style="endArrow=block;endFill=0;endSize=12;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="e-12" edge="1" parent="1" source="v-7" target="v-6" style="endArrow=block;endFill=0;endSize=12;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-13" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Log In" vertex="1"><mxGeometry x="280" y="45" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-14" edge="1" parent="1" source="v-3" target="v-13" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-15" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Manage Profile" vertex="1"><mxGeometry x="485" y="45" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-16" edge="1" parent="1" source="v-3" target="v-15" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-17" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="View Dashboard" vertex="1"><mxGeometry x="690" y="45" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-18" edge="1" parent="1" source="v-3" target="v-17" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-19" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="View and Manage Notifications" vertex="1"><mxGeometry x="895" y="45" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-20" edge="1" parent="1" source="v-3" target="v-19" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-21" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="View Help &amp; Guide" vertex="1"><mxGeometry x="1100" y="45" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-22" edge="1" parent="1" source="v-3" target="v-21" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-23" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Register Account" vertex="1"><mxGeometry x="270" y="150" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-24" edge="1" parent="1" source="v-4" target="v-23" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-25" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Explore Mangrove Map" vertex="1"><mxGeometry x="270" y="216" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-26" edge="1" parent="1" source="v-4" target="v-25" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-27" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="View Mangrove Report" vertex="1"><mxGeometry x="270" y="282" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-28" edge="1" parent="1" source="v-4" target="v-27" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-29" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Delineate Mangrove Area" vertex="1"><mxGeometry x="270" y="348" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-30" edge="1" parent="1" source="v-4" target="v-29" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-31" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Revise Rejected Delineation" vertex="1"><mxGeometry x="270" y="414" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-32" edge="1" parent="1" source="v-4" target="v-31" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-33" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Delete Own Pending / Rejected Delineation" vertex="1"><mxGeometry x="270" y="480" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-34" edge="1" parent="1" source="v-4" target="v-33" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-35" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Cut GeoTIFF into Tiles (Tile Explorer)" vertex="1"><mxGeometry x="270" y="546" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-36" edge="1" parent="1" source="v-4" target="v-35" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-37" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Send Feedback" vertex="1"><mxGeometry x="270" y="612" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-38" edge="1" parent="1" source="v-4" target="v-37" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-39" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Upload Drone Imagery" vertex="1"><mxGeometry x="270" y="678" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-40" edge="1" parent="1" source="v-4" target="v-39" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-41" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Review AI Areas, Pick Genus and Submit Survey" vertex="1"><mxGeometry x="270" y="744" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-42" edge="1" parent="1" source="v-4" target="v-41" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-43" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Apply as Expert" vertex="1"><mxGeometry x="475" y="150" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-44" edge="1" parent="1" source="v-43" target="v-23" style="endArrow=open;endSize=8;dashed=1;html=1;rounded=0;fontSize=9;labelBackgroundColor=default;" value="«extend»"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-45" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Compare with Previous (Satellite) Data" vertex="1"><mxGeometry x="475" y="216" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-46" edge="1" parent="1" source="v-45" target="v-25" style="endArrow=open;endSize=8;dashed=1;html=1;rounded=0;fontSize=9;labelBackgroundColor=default;" value="«extend»"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-47" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Download Report as CSV" vertex="1"><mxGeometry x="475" y="282" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-48" edge="1" parent="1" source="v-47" target="v-27" style="endArrow=open;endSize=8;dashed=1;html=1;rounded=0;fontSize=9;labelBackgroundColor=default;" value="«extend»"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-49" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Import Shapefile" vertex="1"><mxGeometry x="475" y="348" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-50" edge="1" parent="1" source="v-49" target="v-29" style="endArrow=open;endSize=8;dashed=1;html=1;rounded=0;fontSize=9;labelBackgroundColor=default;" value="«extend»"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-51" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Detect Mangrove Areas and Genus" vertex="1"><mxGeometry x="475" y="678" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-52" edge="1" parent="1" source="v-39" target="v-51" style="endArrow=open;endSize=8;dashed=1;html=1;rounded=0;fontSize=9;labelBackgroundColor=default;" value="«include»"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="e-53" edge="1" parent="1" source="v-8" target="v-51" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-54" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Approve / Reject Delineation" vertex="1"><mxGeometry x="270" y="810" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-55" edge="1" parent="1" source="v-5" target="v-54" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-56" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Edit Boundary or Record Yearly Observation" vertex="1"><mxGeometry x="270" y="876" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-57" edge="1" parent="1" source="v-5" target="v-56" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-58" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Delete Delineation" vertex="1"><mxGeometry x="270" y="942" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-59" edge="1" parent="1" source="v-5" target="v-58" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-60" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Manage Planting Recommendations" vertex="1"><mxGeometry x="270" y="1008" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-61" edge="1" parent="1" source="v-5" target="v-60" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-62" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Manage Users" vertex="1"><mxGeometry x="1110" y="150" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-63" edge="1" parent="1" source="v-6" target="v-62" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-64" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Manage Map Layers" vertex="1"><mxGeometry x="1110" y="242" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-65" edge="1" parent="1" source="v-6" target="v-64" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-66" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Manage AI Models" vertex="1"><mxGeometry x="1110" y="334" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-67" edge="1" parent="1" source="v-6" target="v-66" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-68" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Review Feedback" vertex="1"><mxGeometry x="1110" y="426" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-69" edge="1" parent="1" source="v-6" target="v-68" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-70" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="View Activity Logs" vertex="1"><mxGeometry x="1110" y="518" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-71" edge="1" parent="1" source="v-6" target="v-70" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-72" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Withdraw Pending Approval Request" vertex="1"><mxGeometry x="1110" y="610" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-73" edge="1" parent="1" source="v-6" target="v-72" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-74" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Approve Expert Application" vertex="1"><mxGeometry x="885" y="150" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-75" edge="1" parent="1" source="v-74" target="v-62" style="endArrow=open;endSize=8;dashed=1;html=1;rounded=0;fontSize=9;labelBackgroundColor=default;" value="«extend»"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-76" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Export Records (CSV / GeoJSON)" vertex="1"><mxGeometry x="885" y="214" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-77" edge="1" parent="1" source="v-76" target="v-64" style="endArrow=open;endSize=8;dashed=1;html=1;rounded=0;fontSize=9;labelBackgroundColor=default;" value="«extend»"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-78" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Send Reminder" vertex="1"><mxGeometry x="885" y="274" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-79" edge="1" parent="1" source="v-78" target="v-64" style="endArrow=open;endSize=8;dashed=1;html=1;rounded=0;fontSize=9;labelBackgroundColor=default;" value="«extend»"><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-80" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="View System Console" vertex="1"><mxGeometry x="1110" y="702" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-81" edge="1" parent="1" source="v-7" target="v-80" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-82" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Approve / Reject Admin Requests" vertex="1"><mxGeometry x="1110" y="794" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-83" edge="1" parent="1" source="v-7" target="v-82" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-84" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Check System Status" vertex="1"><mxGeometry x="1110" y="886" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-85" edge="1" parent="1" source="v-7" target="v-84" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-86" parent="1" style="ellipse;html=1;whiteSpace=wrap;fontSize=10;" value="Manage Admin Accounts" vertex="1"><mxGeometry x="1110" y="978" width="170" height="44" as="geometry" /></mxCell>
+        <mxCell id="e-87" edge="1" parent="1" source="v-7" target="v-86" style="endArrow=none;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+        <mxCell id="v-88" parent="1" style="shape=note;html=1;whiteSpace=wrap;size=14;fontSize=9;align=left;spacingLeft=6;spacingRight=6;" value="A regular Admin&#x27;s deleting a user, changing a role, deleting a delineation or drone survey, and activating, deactivating or deleting an AI model are sent to a Super Admin for approval." vertex="1"><mxGeometry x="680" y="771" width="175" height="90" as="geometry" /></mxCell>
+        <mxCell id="e-89" edge="1" parent="1" source="v-88" target="v-82" style="endArrow=none;dashed=1;html=1;rounded=0;" value=""><mxGeometry relative="1" as="geometry"></mxGeometry></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

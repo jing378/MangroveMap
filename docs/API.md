@@ -159,9 +159,10 @@ The shapes drawn on the Delineate page but not saved yet. They belong to the cur
   - `features`: 1–20 areas, each with at least 3 points
   - `suitability`: `highly_suitable`, `moderately_suitable`, `marginally_suitable` or `not_suitable`
   - `recommended_genera`: required unless `not_suitable`
+  - `genus_suitability` (optional): a rating per recommended genus, e.g. `{"Rhizophora": "highly_suitable", "Nypa": "moderately_suitable"}`. Each is `highly_suitable`, `moderately_suitable` or `marginally_suitable` (a genus that isn't suitable is simply not recommended). A genus left out takes `suitability`. The saved `suitability` is then the best genus rating.
   - `recommendation` and `site_notes` (optional, up to 5000 characters)
   - `delineation_id` (optional; must be an approved, visible delineation)
-- **Returns:** `201` on create, `200` on update, with the saved recommendation.
+- **Returns:** `201` on create, `200` on update, with the saved recommendation. It includes `genus_ratings`: each genus with `suitability` and `suitability_label`, best first (older recommendations give every genus the area's `suitability`).
 
 ### `DELETE /expert/recommendations/{recommendation}`
 Returns `{"message": "Planting recommendation deleted."}`.
