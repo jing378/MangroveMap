@@ -126,6 +126,22 @@
         let installPrompt = null;
         const show = visible => { section.hidden = !visible; };
 
+        // Chrome only says the app can be installed (beforeinstallprompt) a moment after each page has loaded, so
+        // the item used to pop in on every page. Once it has been offered, this browser remembers it and shows the
+        // item right away; this script runs inline next to it, so it is there from the first paint. If the offer
+        // doesn't come back (installed another way, or the browser stopped offering), it is hidden again.
+        const OFFERED_KEY = 'mangrovemap.install.offered';
+        const PROMPT_WAIT_MS = 10000;
+        const remember = offered => {
+            try {
+                if (offered) localStorage.setItem(OFFERED_KEY, '1');
+                else localStorage.removeItem(OFFERED_KEY);
+            } catch (error) { /* private mode: it just pops in as before */ }
+        };
+        const wasOffered = () => {
+            try { return localStorage.getItem(OFFERED_KEY) === '1'; } catch (error) { return false; }
+        };
+
         if ('serviceWorker' in navigator && window.isSecureContext) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('/sw.js').catch(() => { /* the app still works without it */ });
@@ -134,14 +150,25 @@
 
         if (isInstalled()) return; // already running as the installed app
 
+        if (!isIos && wasOffered()) {
+            show(true);
+            setTimeout(() => {
+                if (installPrompt) return;
+                show(false);
+                remember(false);
+            }, PROMPT_WAIT_MS);
+        }
+
         window.addEventListener('beforeinstallprompt', event => {
             event.preventDefault(); // offer it from the sidebar instead of the browser's mini bar
             installPrompt = event;
+            remember(true);
             show(true);
         });
 
         window.addEventListener('appinstalled', () => {
             installPrompt = null;
+            remember(false);
             show(false);
             window.AppActions?.notify('MangroveMap was installed on this device.');
         });
@@ -156,13 +183,19 @@
                 promptEvent.prompt();
                 const { outcome } = await promptEvent.userChoice;
                 // A dismissed prompt cannot be shown again on this page; the browser offers it again later.
-                if (outcome !== 'accepted') show(false);
+                if (outcome !== 'accepted') {
+                    show(false);
+                    remember(false); // until the browser offers it again
+                }
                 return;
             }
             if (isIos && help) {
                 help.showModal();
                 requestAnimationFrame(() => help.classList.add('is-open'));
+                return;
             }
+            // Shown from memory, and the browser's offer hasn't arrived yet on this page.
+            window.AppActions?.notify('Getting the installer ready. Try again in a moment.');
         });
 
         help?.addEventListener('click', event => {

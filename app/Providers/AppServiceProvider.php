@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Controllers\DelineationDraftController;
 use App\Notifications\Channels\DevicePushChannel;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -42,6 +43,9 @@ class AppServiceProvider extends ServiceProvider
             }
 
             session()->forget('push_endpoint');
+
+            // The Delineate draft lasts only while signed in (still this login's session id here).
+            DelineationDraftController::forgetForSession(request(), $event->user?->getAuthIdentifier());
         });
     }
 

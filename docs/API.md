@@ -42,6 +42,7 @@ Limits are per user (or per IP for guests), per minute, and each endpoint counts
 | `GET /notifications/poll` | 30 |
 | `GET /map/delineations` | 120 |
 | `POST /delineations/location-preview` | 60 |
+| `GET`, `PUT`, `DELETE /delineations/draft` | 60 each |
 | `PUT /drone-imagery/uploads/{id}/files/{f}/chunks/{c}` | 3000 |
 | `POST /drone-imagery/uploads`, `.../complete` | 20 |
 | `POST /drone-imagery`, `.../segmentation`, `.../confirm` | 10 |
@@ -115,6 +116,14 @@ Same body as above; `name` and `notes` are optional. The delineation is approved
 Looks up the barangay and municipality of a shape before it is saved.
 - **Body:** `{"feature": {"type": "area", "coords": [...]}}`
 - **Returns `200`:** `{"feature": {..., "location": "...", "location_status": "matched" | "pending" | "outside_boundaries"}}`. `pending` means the barangay boundaries aren't loaded yet.
+
+### `GET` · `PUT` · `DELETE /delineations/draft`: the Delineate page's draft
+The shapes drawn on the Delineate page but not saved yet. They belong to the current login only: stored in the cache under that login session, deleted on sign-out, and out of reach once the session times out (`SESSION_LIFETIME`) or the user logs in again. The page sends them about 3 seconds after a change and when the tab is hidden or closed, and puts them back on the map when it opens.
+- **Who:** residents and experts (not admins).
+- **`GET` returns `200`:** `{"draft": {"features": [...], "saved_at": "ISO 8601"}}`, or `{"draft": null}`.
+- **`PUT` body:** `features` (1 to 40 shapes, each with `type` `point`/`line`/`area` and `coords`; other keys such as `genera`, `notes`, `source` are kept as sent). Replaces the draft. Returns `{"saved_at": ...}`.
+- **`DELETE`:** removes the draft (after saving it as a delineation, or "Discard").
+- **Errors:** `422` for invalid shapes, `413` when the shapes are over 2 MB as JSON.
 
 ### `PUT /delineations/{delineation}/boundary`: edit a boundary
 - **Who:** the owner while it is pending, or an expert.

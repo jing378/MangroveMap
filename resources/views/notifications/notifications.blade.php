@@ -513,7 +513,7 @@ if ($currentUser && $currentUser->isAdmin()) {
                 <p class="notification-card-detail notification-contact">
                     <strong>Contact:</strong>
                     @if(!empty($contact['email']))
-                    <a href="mailto:{{ $contact['email'] }}" data-no-progress><i class="bi bi-envelope"></i> {{ $contact['email'] }}</a>
+                    <!--email_off--><a href="mailto:{{ $contact['email'] }}" data-no-progress><i class="bi bi-envelope"></i> {{ $contact['email'] }}</a><!--/email_off-->
                     @endif
                     @if(!empty($contact['phone']))
                     <a href="tel:{{ preg_replace('/[^0-9+]/', '', $contact['phone']) }}" data-no-progress><i class="bi bi-telephone"></i> {{ $contact['phone'] }}</a>

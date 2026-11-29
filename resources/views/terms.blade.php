@@ -648,7 +648,7 @@
                     For questions about these Terms, data privacy requests, or to report misuse, contact the System
                     administrators
                     @if ($contactEmail)
-                        at <a href="mailto:{{ $contactEmail }}">{{ $contactEmail }}</a>.
+                        at <!--email_off--><a href="mailto:{{ $contactEmail }}">{{ $contactEmail }}</a><!--/email_off-->.
                     @else
                         through the System.
                     @endif

@@ -220,7 +220,7 @@
 
         <div class="verify-content">
             <div class="verify-message">
-                <strong>{{ auth()->user()->email ?? 'Your email' }}</strong>
+                <strong><!--email_off-->{{ auth()->user()->email ?? 'Your email' }}<!--/email_off--></strong>
             </div>
             <div class="verify-message">
                 We sent a confirmation link to your email. Click the link in the email to verify your account and get full access to MangroveMap.

@@ -1459,6 +1459,9 @@
       if (newDrawingSaveBtn) {
         newDrawingSaveBtn.style.display = feature.delineation_id ? 'none' : '';
       }
+      // The draft warning goes with it (unsaved shapes are only kept in the login session).
+      const draftNote = document.getElementById('delineationDraftNote');
+      if (draftNote) draftNote.hidden = !!feature.delineation_id;
 
       // Fly/fit to the clicked delineated feature (skipped when restoring undo/redo history)
       if (options.fly !== false && typeof mainMap !== 'undefined' && mainMap && Array.isArray(feature.coords) && feature.coords.length > 0) {
@@ -2526,6 +2529,9 @@
 
     document.getElementById('delineationNotes')?.addEventListener('input', function () {
       if (this.value.trim()) this.classList.remove('input-error');
+      // Kept on the unsaved shape, so it goes into the draft and comes back with it (delineation draft).
+      const selected = drawnFeatures[selectedDrawnIndex];
+      if (selected && !selected.delineation_id) selected.notes = this.value;
       updateSaveButtonState();
     });
 
@@ -2788,6 +2794,7 @@
 
         setSaveButtonSaving(false);
         // After "Got it", reload from the server so the new delineation shows with its saved status, location and genus.
+        window.syncDelineationDraft?.(); // the saved shapes leave the draft
         await showSuccessModal(payload.message || 'Delineation saved and submitted for expert review.');
         if (payload.delineation?.id) await refreshMapData({ selectDelineationId: payload.delineation.id });
       } catch (error) {
@@ -4755,11 +4762,168 @@
       }
     }
 
+    /*
+     * Delineation draft (Delineate page): the shapes drawn but not saved yet, with their genera and field
+     * observations, are copied to the login session a few seconds after each change (DelineationDraftController)
+     * and put back on the map when the page opens again. It lives only in the session: signing out, or the
+     * session running out (SESSION_LIFETIME), deletes it, which the chip, the panel note and the logout question say.
+     */
+    const delineationDraftUrl = @json(route('delineations.draft.show'));
+    const DRAFT_SYNC_MS = 3000;
+    const DRAFT_KEEPALIVE_MAX = 60000; // browsers refuse keepalive bodies over 64 KB
+    let draftReady = false;      // nothing is sent until the saved draft has been checked
+    let draftServerJson = null;  // what the session holds ('' = no draft, null = unknown)
+    let draftFailedJson = null;  // last body the server refused, not sent again
+    let draftSyncing = false;
+    let draftStopped = false;    // signed out (401/419): stop trying
+
+    function delineationDraftFeatures() {
+      return drawnFeatures
+        .filter(feature => !feature.delineation_id && !feature.added_in_boundary_edit && isValidMapFeature(feature))
+        .map(feature => {
+          const copy = JSON.parse(JSON.stringify(feature));
+          Object.keys(copy).forEach(key => { if (key.startsWith('is_editing')) delete copy[key]; });
+          return copy;
+        });
+    }
+
+    function setLogoutDraftWarning(hasDraft) {
+      document.querySelectorAll('[data-logout-form]').forEach(form => {
+        form.dataset.confirmMessage = hasDraft
+          ? 'Your unsaved delineation draft will be lost. Save it first if you want to keep it.'
+          : (form.dataset.defaultConfirmMessage || form.dataset.confirmMessage);
+      });
+    }
+
+    function showDraftState(state, count) {
+      const chip = document.getElementById('delineationDraftChip');
+      const label = document.getElementById('delineationDraftState');
+      if (!chip || !label) return;
+      chip.hidden = !count;
+      chip.classList.toggle('is-error', state === 'error');
+      const icon = chip.querySelector(':scope > i');
+      if (icon) {
+        icon.className = state === 'error' ? 'bi bi-exclamation-triangle-fill'
+          : (state === 'saving' ? 'bi bi-cloud-arrow-up' : 'bi bi-cloud-check');
+      }
+      const areas = count === 1 ? '1 area' : `${count} areas`;
+      label.textContent = state === 'saving' ? 'Saving draft…'
+        : state === 'error' ? 'Draft not saved'
+        : `Draft saved (${areas})`;
+    }
+
+    async function syncDelineationDraft({ keepalive = false } = {}) {
+      if (!draftReady || draftSyncing || draftStopped || isSavingDelineation) return;
+      const features = delineationDraftFeatures();
+      const json = features.length ? JSON.stringify({ features }) : '';
+      if (json === draftServerJson || json === draftFailedJson) return;
+      if (!json && draftServerJson === null) return; // never wipe a draft we could not read
+
+      draftSyncing = true;
+      if (!keepalive) showDraftState('saving', features.length);
+      try {
+        const response = await fetch(delineationDraftUrl, {
+          method: json ? 'PUT' : 'DELETE',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken },
+          credentials: 'same-origin',
+          body: json || undefined,
+          keepalive: keepalive && json.length < DRAFT_KEEPALIVE_MAX,
+        });
+        if (response.status === 401 || response.status === 419) {
+          draftStopped = true;
+          throw new Error('Signed out');
+        }
+        if (!response.ok) {
+          if (response.status !== 429) draftFailedJson = json;
+          throw new Error(`HTTP ${response.status}`);
+        }
+        draftServerJson = json;
+        draftFailedJson = null;
+        showDraftState('saved', features.length);
+        setLogoutDraftWarning(!!json);
+      } catch (error) {
+        console.warn('Unable to save the delineation draft.', error);
+        showDraftState('error', features.length);
+      } finally {
+        draftSyncing = false;
+      }
+    }
+    window.syncDelineationDraft = syncDelineationDraft;
+
+    async function restoreDelineationDraft() {
+      try {
+        const response = await fetch(delineationDraftUrl, {
+          headers: { Accept: 'application/json' },
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body?.message || `HTTP ${response.status}`);
+        const restored = (Array.isArray(body.draft?.features) ? body.draft.features : [])
+          .filter(isValidMapFeature)
+          .slice(0, MAX_FEATURES_PER_DELINEATION)
+          .map(feature => ({ ...feature, delineation_id: null, is_own: true }));
+        if (restored.length) {
+          drawnFeatures.push(...restored);
+          redrawFeatures();
+          saveDrawingStateToHistory();
+          updateSaveButtonState();
+          const areas = restored.length === 1 ? '1 area' : `${restored.length} areas`;
+          window.AppActions.notify(`Your draft is back (${areas}). It is kept until you sign out, so save it to keep it.`);
+        }
+        draftServerJson = restored.length ? JSON.stringify({ features: delineationDraftFeatures() }) : '';
+        showDraftState('saved', restored.length);
+        setLogoutDraftWarning(restored.length > 0);
+      } catch (error) {
+        console.warn('Unable to load the delineation draft.', error);
+      }
+      draftReady = true;
+    }
+
+    document.getElementById('discardDelineationDraftBtn')?.addEventListener('click', async () => {
+      const count = delineationDraftFeatures().length;
+      if (!count || isGeometryEditLocked()) return;
+      const confirmed = await window.AppActions.confirm({
+        title: 'Discard this draft?',
+        message: count === 1
+          ? 'The unsaved area is removed from the map. Undo brings it back while this page is open.'
+          : `The ${count} unsaved areas are removed from the map. Undo brings them back while this page is open.`,
+        confirmLabel: 'Discard',
+        tone: 'danger',
+      });
+      if (!confirmed) return;
+      const selected = drawnFeatures[selectedDrawnIndex];
+      drawnFeatures = drawnFeatures.filter(feature => feature.delineation_id || feature.added_in_boundary_edit);
+      currentFeature = null;
+      if (selected && !selected.delineation_id) {
+        selectedDrawnIndex = -1;
+        document.getElementById('delineationInfoCard').style.display = 'none';
+        closeRightPanel();
+      } else if (selected) {
+        selectedDrawnIndex = drawnFeatures.indexOf(selected);
+      }
+      saveDrawingStateToHistory();
+      redrawFeatures();
+      updateSaveButtonState();
+      await syncDelineationDraft();
+      window.AppActions.notify('Draft discarded.');
+    });
+
     if (APP_PAGE === 'delineate') {
       const toolbar = document.getElementById('delineationToolbar');
       if (toolbar && !toolbar.classList.contains('active') && typeof window.showEditMode === 'function') {
         window.showEditMode();
       }
-      loadAiExtentFromQueryParam();
+      // The saved draft first, then a drone survey's AI areas when opened with ?ai_layer=ID.
+      (async () => {
+        await restoreDelineationDraft();
+        loadAiExtentFromQueryParam();
+      })();
+      setInterval(() => syncDelineationDraft(), DRAFT_SYNC_MS);
+      // Leaving or hiding the page: send the latest changes right away.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') syncDelineationDraft({ keepalive: true });
+      });
+      window.addEventListener('pagehide', () => syncDelineationDraft({ keepalive: true }));
     }
 </script>

@@ -362,6 +362,17 @@
             text-decoration: none;
         }
 
+        /* The feedback item is a <button>: match the <a> items. Kept here in <head> (not in partials/feedback-modal,
+           which loads at the end of the page) so it never shows the browser's grey button box while loading. */
+        button.sidebar-item {
+            width: calc(100% - 16px);
+            border: 0;
+            background: transparent;
+            font-family: inherit;
+            text-align: left;
+            cursor: pointer;
+        }
+
         .sidebar-item i {
             font-size: 18px;
             display: flex;

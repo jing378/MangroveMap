@@ -53,7 +53,7 @@
                 <dt>Name</dt>
                 <dd class="detail-strong">{{ $activity->user->name }}</dd>
                 <dt>Email</dt>
-                <dd class="detail-wrap">{{ $activity->user->email }}</dd>
+                <dd class="detail-wrap"><!--email_off-->{{ $activity->user->email }}<!--/email_off--></dd>
                 <dt>Role</dt>
                 <dd>{{ $activity->user->roleLabel() }}</dd>
                 <dt>Last login</dt>

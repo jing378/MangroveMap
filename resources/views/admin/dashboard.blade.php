@@ -281,7 +281,7 @@
                     <tr>
                         <td>
                             <a href="{{ route('admin.users.show', $todayUser) }}" class="activity-link">{{ $todayUser->name }}</a>
-                            <div class="cell-sub">{{ $todayUser->email }}</div>
+                            <div class="cell-sub"><!--email_off-->{{ $todayUser->email }}<!--/email_off--></div>
                         </td>
                         <td>{{ $todayUser->roleLabel() }}</td>
                         <td>

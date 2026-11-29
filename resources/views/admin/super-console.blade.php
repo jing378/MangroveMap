@@ -162,7 +162,7 @@
                         <td data-label="Name">
                             <a href="{{ route('admin.users.show', $member['user']) }}" class="user-link">{{ $member['user']->name }}</a>
                             @if((int) $member['user']->id === (int) auth()->id())<span class="muted">(you)</span>@endif
-                            <div class="muted">{{ $member['user']->email }}</div>
+                            <div class="muted"><!--email_off-->{{ $member['user']->email }}<!--/email_off--></div>
                         </td>
                         <td data-label="Role">
                             <span class="badge {{ $member['user']->isSuperAdmin() ? 'super' : 'secondary' }}">{{ $member['user']->roleLabel() }}</span>

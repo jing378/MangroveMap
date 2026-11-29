@@ -62,8 +62,10 @@
             <div class="edit-grid">
                 <div class="form-group">
                     <label for="modal-email">Email Address <span class="required">*</span></label>
+                    <!--email_off-->
                     <input id="modal-email" name="email" type="email" maxlength="255" autocomplete="off" required
                         value="{{ old('email', $user->email) }}" placeholder="user@example.com">
+                    <!--/email_off-->
                     <div id="modal-email-error" class="form-error error-message" style="display:none;"></div>
                 </div>
                 <div class="form-group">

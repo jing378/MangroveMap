@@ -173,7 +173,7 @@
             <span class="sidebar-profile-details">
                 <span class="sidebar-profile-name">{{ $currentUser->name }}</span>
                 <span class="sidebar-profile-type">{{ $currentUser->roleLabel() }}</span>
-                <span class="sidebar-profile-email">{{ $currentUser->email }}</span>
+                <span class="sidebar-profile-email"><!--email_off-->{{ $currentUser->email }}<!--/email_off--></span>
             </span>
         </a>
         <form method="POST" action="{{ route('logout') }}" data-confirm="Log out?" data-confirm-message="You will need to log in again to continue." data-confirm-label="Log out" data-confirm-tone="danger" data-confirm-icon="bi-box-arrow-right" data-busy-label="Logging out..." data-busy-overlay="Signing you out safely.">

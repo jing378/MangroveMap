@@ -59,7 +59,7 @@
                     <div>
                         <div class="user-name">{{ $item->user?->name ?? 'Deleted user' }}</div>
                         <div class="muted">
-                            {{ $item->user?->roleLabel() }}@if($item->user) · {{ $item->user->email }}@endif
+                            {{ $item->user?->roleLabel() }}@if($item->user) · <!--email_off-->{{ $item->user->email }}<!--/email_off-->@endif
                         </div>
                     </div>
                     <div class="feedback-item-meta">

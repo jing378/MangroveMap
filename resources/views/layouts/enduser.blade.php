@@ -324,6 +324,17 @@
             text-decoration: none;
         }
 
+        /* The feedback item is a <button>: match the <a> items. Kept here in <head> (not in partials/feedback-modal,
+           which loads at the end of the page) so it never shows the browser's grey button box while loading. */
+        button.sidebar-item {
+            width: calc(100% - 16px);
+            border: 0;
+            background: transparent;
+            font-family: inherit;
+            text-align: left;
+            cursor: pointer;
+        }
+
         .sidebar-item i {
             font-size: 18px;
             display: flex;
@@ -612,7 +623,8 @@
     @include('partials.device-push-restore')
 </head>
 
-<body>
+{{-- data-page set here (not only by script) so page-specific CSS such as Delineate hiding the Summary panel applies from the first paint. --}}
+<body @hasSection('body-page') data-page="@yield('body-page')" @endif>
     @include('partials.nav-progress')
     @include('partials.pull-to-refresh')
     <header class="header">
@@ -745,10 +757,15 @@
                     <span class="sidebar-profile-details">
                         <span class="sidebar-profile-name">{{ $currentUser->name }}</span>
                         <span class="sidebar-profile-type">{{ $currentUser->roleLabel() }}</span>
-                        <span class="sidebar-profile-email">{{ $currentUser->email }}</span>
+                        <span class="sidebar-profile-email"><!--email_off-->{{ $currentUser->email }}<!--/email_off--></span>
                     </span>
                 </a>
-                <form method="POST" action="{{ route('logout') }}" data-confirm="Log out?" data-confirm-message="You will need to log in again to continue." data-confirm-label="Log out" data-confirm-tone="danger" data-confirm-icon="bi-box-arrow-right" data-busy-label="Logging out..." data-busy-overlay="Signing you out safely.">
+                {{-- With an unsaved Delineate draft (session only), the question warns that it is lost; the Delineate
+                     page updates data-confirm-message live (workspace-scripts, setLogoutDraftWarning). --}}
+                @php($hasDelineationDraft = (bool) \App\Http\Controllers\DelineationDraftController::current(request()))
+                <form method="POST" action="{{ route('logout') }}" data-logout-form data-confirm="Log out?"
+                    data-default-confirm-message="You will need to log in again to continue."
+                    data-confirm-message="{{ $hasDelineationDraft ? 'Your unsaved delineation draft will be lost. Save it on the Delineate page first if you want to keep it.' : 'You will need to log in again to continue.' }}" data-confirm-label="Log out" data-confirm-tone="danger" data-confirm-icon="bi-box-arrow-right" data-busy-label="Logging out..." data-busy-overlay="Signing you out safely.">
                     @csrf
                     <button type="submit" class="sidebar-profile-logout" title="Logout" aria-label="Logout">
                         <i class="bi bi-box-arrow-right"></i>

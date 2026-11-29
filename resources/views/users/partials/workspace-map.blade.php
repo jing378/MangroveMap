@@ -79,6 +79,12 @@
             <div class="delineation-draw-hint" id="delineationDrawHint" role="status" aria-live="polite" hidden>
               Click to add points. Click the starting point or double-click to finish the area. Esc cancels.
             </div>
+            {{-- Unsaved areas are kept as a draft in the login session (workspace-scripts, delineation draft). --}}
+            <div class="draft-status-chip" id="delineationDraftChip" role="status" aria-live="polite" hidden>
+              <i class="bi bi-cloud-check" aria-hidden="true"></i>
+              <span><strong id="delineationDraftState">Draft saved</strong> · lost when you sign out</span>
+              <button type="button" class="draft-status-discard" id="discardDelineationDraftBtn">Discard</button>
+            </div>
           @endif
           {{-- Shown when new delineation updates arrived while the user is drawing or editing (workspace-scripts). --}}
           <div class="map-update-chip" id="mapUpdateChip" role="status" aria-live="polite" hidden>
@@ -218,6 +224,10 @@
               </div>
             @endif
             @if (request()->routeIs('delineate') || request()->routeIs('expert.delineate'))
+              <p class="draft-note" id="delineationDraftNote">
+                <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                <span>Until you save, this is a <strong>draft</strong>. It is kept only while you are signed in: signing out, or being signed out after a long time away, deletes it.</span>
+              </p>
               <button id="saveBtn" type="button" class="btn btn-g delineation-save-btn panel-btn" style="width:100%;">
                 <i class="bi bi-save"></i> Save delineation
               </button>

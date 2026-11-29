@@ -1,5 +1,7 @@
 @extends('layouts.enduser')
 
+@section('body-page', 'recommendations')
+
 @section('title', 'Planting Recommendations - MangroveMap')
 
 @section('content-class', 'content-flush')

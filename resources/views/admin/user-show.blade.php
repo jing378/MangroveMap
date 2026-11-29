@@ -26,7 +26,7 @@
                     </tr>
                     <tr>
                         <th>Email</th>
-                        <td>{{ $user->email }}</td>
+                        <td><!--email_off-->{{ $user->email }}<!--/email_off--></td>
                     </tr>
                     <tr>
                         <th>Role</th>

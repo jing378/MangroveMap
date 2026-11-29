@@ -1,5 +1,7 @@
 @extends('layouts.enduser')
 
+@section('body-page', 'map')
+
 @section('title', 'Mangrove Coverage Map - MangroveMap')
 
 @section('content-class', 'content-flush')

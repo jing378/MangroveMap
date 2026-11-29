@@ -45,7 +45,7 @@ if ($currentUser && $currentUser->isAdmin()) {
             </div>
 
             <h2 class="sidebar-name">{{ $user->name ?? 'Admin User' }}</h2>
-            <p class="sidebar-email">{{ $user->email ?? 'admin@example.com' }}</p>
+            <p class="sidebar-email"><!--email_off-->{{ $user->email ?? 'admin@example.com' }}<!--/email_off--></p>
             <span class="sidebar-role">{{ $user->roleLabel() }}</span>
 
             <div class="sidebar-divider"></div>
@@ -137,8 +137,10 @@ if ($currentUser && $currentUser->isAdmin()) {
                     <div class="form-row">
                         <div class="form-group">
                             <label for="email" class="form-label">Email Address</label>
+                            <!--email_off-->
                             <input type="email" id="email" name="email" class="form-control"
                                 value="{{ $user->email }}" required>
+                            <!--/email_off-->
                             <small class="email-helper">Must be a valid email address</small>
                             @error('email')<div class="form-error">{{ $message }}</div>@enderror
                         </div>

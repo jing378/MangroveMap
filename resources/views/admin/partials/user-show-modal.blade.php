@@ -32,7 +32,7 @@
             </div>
             <div>
                 <dt>Email</dt>
-                <dd class="detail-wrap">{{ $user->email }}</dd>
+                <dd class="detail-wrap"><!--email_off-->{{ $user->email }}<!--/email_off--></dd>
             </div>
             <div>
                 <dt>Role</dt>

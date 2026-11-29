@@ -9,6 +9,7 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\DelineationAnnualObservationController;
+use App\Http\Controllers\DelineationDraftController;
 use App\Http\Controllers\DroneImageryController;
 use App\Http\Controllers\DroneImageryUploadController;
 use App\Http\Controllers\EndUserController;
@@ -322,6 +323,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/map/delineations', [EndUserController::class, 'mapDelineations'])
         ->middleware('throttle:120,1,map.delineations')
         ->name('map.delineations');
+    // Delineate page draft (unsaved areas), kept in the login session only: gone after signing out.
+    Route::middleware('not_admin')->group(function () {
+        Route::get('/delineations/draft', [DelineationDraftController::class, 'show'])
+            ->middleware('throttle:60,1,delineations.draft.show')
+            ->name('delineations.draft.show');
+        Route::put('/delineations/draft', [DelineationDraftController::class, 'update'])
+            ->middleware('throttle:60,1,delineations.draft.update')
+            ->name('delineations.draft.update');
+        Route::delete('/delineations/draft', [DelineationDraftController::class, 'destroy'])
+            ->middleware('throttle:60,1,delineations.draft.destroy')
+            ->name('delineations.draft.destroy');
+    });
     Route::get('/delineations/{delineation}/annual-observations', [DelineationAnnualObservationController::class, 'index'])
         ->name('delineations.annual-observations.index');
     Route::post('/delineations/location-preview', [EndUserController::class, 'previewDelineationLocation'])

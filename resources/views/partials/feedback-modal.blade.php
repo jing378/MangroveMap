@@ -2,16 +2,7 @@
      Included in the enduser and admin layouts; posts to feedback.store with fetch() so the user
      keeps whatever they were doing on the page (e.g. a half-drawn delineation). --}}
 <style>
-    /* The sidebar item is a <button>: match the <a> sidebar items. */
-    /* No border at all: a <button> gets the browser's default border, which showed as a stripe on its left. */
-    button.sidebar-item {
-        width: calc(100% - 16px);
-        border: 0;
-        background: transparent;
-        font-family: inherit;
-        text-align: left;
-        cursor: pointer;
-    }
+    /* The sidebar feedback button's own style is in the layouts' <head> (button.sidebar-item). */
 
     .feedback-dialog {
         /* Explicit centering: Tailwind's preflight (admin layout) zeroes the native margin:auto. */

@@ -43,7 +43,7 @@
                     <div>
                         <div class="user-name">{{ $applicant->name }}</div>
                         <div class="user-info">
-                            {{ $applicant->email }}@if($applicant->phone) · {{ $applicant->phone }}@endif
+                            <!--email_off-->{{ $applicant->email }}<!--/email_off-->@if($applicant->phone) · {{ $applicant->phone }}@endif
                             · Applied {{ $applicant->expert_applied_at?->diffForHumans() ?? 'recently' }}
                             @unless($applicant->email_verified_at)· <span class="unverified-note">Email not verified</span>@endunless
                         </div>
@@ -158,7 +158,7 @@
                                 </div>
                             </div>
                         </td>
-                        <td data-label="Email" class="cell-email">{{ $user->email }}</td>
+                        <td data-label="Email" class="cell-email"><!--email_off-->{{ $user->email }}<!--/email_off--></td>
                         <td data-label="Role">
                             <span class="role-badge {{ $roleClass }}">{{ $roleLabel }}</span>
                             @if($user->hasPendingExpertApplication())
