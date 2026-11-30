@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Exceptions\ProcessingStopped;
 use App\Models\AIModel;
+use App\Support\ProcessingStop;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use RuntimeException;
@@ -562,7 +564,21 @@ class MangroveSegmentationService
             ]);
         }
 
-        $result = $pending->run($command);
+        // Started and polled rather than run(), so "Stop processing" (ProcessingStop) can end the script:
+        // stop() kills its process tree.
+        ProcessingStop::check();
+        $process = $pending->start($command);
+        while ($process->running()) {
+            usleep(300000);
+            $process->ensureNotTimedOut();
+            try {
+                ProcessingStop::check();
+            } catch (ProcessingStopped $stopped) {
+                $process->stop(3);
+                throw $stopped;
+            }
+        }
+        $result = $process->wait();
         $payload = $this->lastJsonLine($result->output());
 
         if (! $result->successful() || ! is_array($payload) || empty($payload['ok'])) {

@@ -357,6 +357,33 @@
             transition: width .15s ease;
         }
 
+        /* Cancel the running upload: under the progress bar, quiet until hovered. */
+        .upload-cancel-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 8px;
+            padding: 6px 12px;
+            border: 1px solid var(--bd-f0c4bd, #f0c4bd);
+            border-radius: 8px;
+            background: var(--bg-ffffff, #ffffff);
+            color: var(--fg-c0392b, #c0392b);
+            font: inherit;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .upload-cancel-btn:hover:not(:disabled) {
+            background: var(--bg-fdf0ee, #fdf0ee);
+            border-color: #c0392b;
+        }
+
+        .upload-cancel-btn:disabled {
+            cursor: not-allowed;
+            opacity: .55;
+        }
+
         .drone-message {
             font-size: 13px;
             line-height: 1.45;
@@ -620,6 +647,8 @@
                             aria-valuemax="100" aria-valuenow="0" id="droneUploadBar">
                             <div class="drone-progress-fill"></div>
                         </div>
+                        {{-- Stops the upload and deletes what already reached the server (drone-upload-scripts). --}}
+                        <button type="button" class="upload-cancel-btn" id="droneUploadCancel"><i class="bi bi-x-circle" aria-hidden="true"></i> Cancel upload</button>
                     </div>
                     <div id="droneUploadMessage" class="drone-message" role="status" aria-live="polite"></div>
                 </form>

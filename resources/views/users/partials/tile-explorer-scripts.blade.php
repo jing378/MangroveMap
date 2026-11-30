@@ -80,7 +80,7 @@
     };
     const notify = (message, type = 'success') => window.AppActions?.notify ? window.AppActions.notify(message, type) : null;
     const sizeOptions = () => page.tile_sizes.map(size =>
-      `<option value="${size}">${size} × ${size} px${size === page.default_tile_size ? ' (Roboflow default)' : ''}</option>`).join('');
+      `<option value="${size}">${size} × ${size} px</option>`).join('');
 
     async function request(method, url, body) {
       const response = await fetch(url, {
@@ -102,6 +102,8 @@
     }
 
     const isBusy = set => set && ['queued', 'detecting', 'processing'].includes(set.status);
+    // A set's error after "Stop" (App\Exceptions\ProcessingStopped::MESSAGE): shown as stopped, not as a failure.
+    const STOPPED_MESSAGE = @json(\App\Exceptions\ProcessingStopped::MESSAGE);
     const currentSource = () => sources.get(currentSourceId) || null;
     const setFor = (source, size) => source?.tile_sets.find(set => set.tile_size === size) || null;
 
@@ -117,11 +119,12 @@
       return null;
     }
 
-    function describeFile() {
+    // keepMessage: after an upload, leave its outcome (done, failed, cancelled) on screen unless the file has a problem.
+    function describeFile({ keepMessage = false } = {}) {
       const file = chosenFile();
       const problem = file ? uploadProblem(file) : null;
       renderChosenFile();
-      setUploadMessage(problem || '', Boolean(problem));
+      if (problem || !keepMessage) setUploadMessage(problem || '', Boolean(problem));
       uploadButton.disabled = uploading || !file || Boolean(problem);
     }
 
@@ -288,6 +291,32 @@
       event.returnValue = '';
     });
 
+    // Cancel upload: aborts the slices in flight and deletes the ones already on the server (partials/chunked-upload).
+    // Once every slice is in, the server is creating the tile source, so the button is turned off for that last step.
+    const cancelUploadButton = $('txUploadCancel');
+    let uploadController = null;
+
+    function setCancelState(enabled, label = 'Cancel upload') {
+      cancelUploadButton.disabled = !enabled;
+      cancelUploadButton.innerHTML = `<i class="bi bi-x-circle" aria-hidden="true"></i> ${label}`;
+    }
+
+    cancelUploadButton.addEventListener('click', async () => {
+      if (!uploadController || uploadController.signal.aborted) return;
+      const confirmed = await window.AppActions.confirm({
+        title: 'Cancel the upload?',
+        message: 'The upload stops and the part already sent is deleted from the server. Your file stays selected, so you can upload it again.',
+        confirmLabel: 'Cancel upload',
+        cancelLabel: 'Keep uploading',
+        tone: 'danger',
+        icon: 'bi-x-circle',
+      });
+      // The upload may have finished (or reached its last step) while the question was open.
+      if (!confirmed || !uploadController || cancelUploadButton.disabled) return;
+      setCancelState(false, 'Cancelling…');
+      uploadController.abort();
+    });
+
     uploadForm.addEventListener('submit', async event => {
       event.preventDefault();
       const file = chosenFile();
@@ -304,6 +333,8 @@
       uploadButton.innerHTML = '<span class="tx-spinner" aria-hidden="true"></span> <span>Uploading…</span>';
       setUploadProgress(0, 'starting');
       setUploadMessage('Uploading… keep this page open until the upload finishes.');
+      uploadController = new AbortController();
+      setCancelState(true);
       try {
         const source = await window.ChunkedUpload.upload({
           url: page.uploads_url,
@@ -311,6 +342,8 @@
           fields: { purpose: 'tiles', tile_size: Number(uploadSize.value), name: file.name.replace(/\.tiff?$/i, '').slice(0, 120) },
           parallel: page.upload_parallel,
           resumeKey: 'tileExplorer.resume',
+          signal: uploadController.signal,
+          onFinishing: () => setCancelState(false),
           onProgress: ({ loaded, total, speed }) => setUploadProgress(total ? (loaded / total) * 100 : 100,
             [`${formatBytes(loaded)} of ${formatBytes(total)}`, speed > 0 ? `${formatBytes(speed)}/s` : ''].filter(Boolean).join(' · ')),
           onResumed: bytes => setUploadMessage(`Resuming the earlier upload: ${formatBytes(bytes)} was already on the server.`),
@@ -323,13 +356,16 @@
         selectSource(source.id, source.tile_sets[0]?.tile_size);
         current.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch (error) {
-        setUploadMessage(error.message, true);
+        setUploadMessage(error.cancelled
+          ? 'Upload cancelled. Nothing was saved; your file is still selected if you want to try again.'
+          : error.message, !error.cancelled);
       } finally {
+        uploadController = null;
         uploading = false;
         uploadingFile = null;
         uploadProgress.hidden = true;
         uploadButton.innerHTML = '<i class="bi bi-upload"></i> <span>Upload and make tiles</span>';
-        describeFile();
+        describeFile({ keepMessage: true });
         if (!chosenFile()) uploadButton.disabled = true;
       }
     });
@@ -344,7 +380,8 @@
           ? setFor(source, Number(sizeSelect.value)) : ready[0];
         return `<span class="tx-pill">${shown.status === 'ready' ? `${shown.tile_count} tiles` : `${ready[0].tile_count} tiles`}</span>`;
       }
-      if (sets.some(set => set.status === 'failed')) return '<span class="tx-pill is-failed">Failed</span>';
+      if (sets.some(set => set.status === 'failed' && set.error_message !== STOPPED_MESSAGE)) return '<span class="tx-pill is-failed">Failed</span>';
+      if (sets.some(set => set.status === 'failed')) return '<span class="tx-pill">Stopped</span>';
       return '';
     }
 
@@ -361,6 +398,9 @@
               <span class="tx-source-text"><strong>${escapeHtml(source.name)}</strong><small>${escapeHtml(meta)}</small></span>
               ${sourcePill(source)}
             </button>
+            ${source.tile_sets.some(isBusy) ? `<button type="button" class="tx-source-delete" data-stop="${source.id}"
+              ${source.tile_sets.some(set => set.stopping) ? 'disabled title="Stopping…"' : 'title="Stop making tiles"'}
+              aria-label="Stop making tiles from ${escapeHtml(source.name)}"><i class="bi bi-stop-circle"></i></button>` : ''}
             <button type="button" class="tx-source-delete" data-delete="${source.id}" ${busy ? 'disabled title="Wait until the tiles are finished"' : ''}
               aria-label="Delete ${escapeHtml(source.name)}"><i class="bi bi-trash"></i></button>
           </div>`;
@@ -371,6 +411,11 @@
       const open = event.target.closest('[data-open]');
       if (open) {
         selectSource(Number(open.dataset.open));
+        return;
+      }
+      const stop = event.target.closest('[data-stop]');
+      if (stop) {
+        stopSource(Number(stop.dataset.stop));
         return;
       }
       const remove = event.target.closest('[data-delete]');
@@ -487,6 +532,11 @@
         schedulePoll();
         return;
       }
+      if (set.status === 'failed' && set.error_message === STOPPED_MESSAGE) {
+        showBrowser(false);
+        showStatus('warning', 'Stopped', 'You stopped making these tiles. Make them again when you are ready, or delete the GeoTIFF.', 'Make again', () => generate(true));
+        return;
+      }
       if (set.status === 'failed') {
         showBrowser(false);
         showStatus('error', 'Making the tiles failed', set.error_message || 'Something went wrong while cutting the tiles.', 'Try again', () => generate(true));
@@ -519,7 +569,12 @@
         processing: percent === null ? 'Cutting the tiles…' : `Cutting ${set.tile_size} px tiles… ${Math.round(percent)}%`,
       };
       const indeterminate = set.status !== 'processing' || percent === null;
-      showStatus('progress', set.status === 'detecting' ? 'Detecting mangroves' : 'Making tiles', texts[set.status] || 'Working…');
+      if (set.stopping) {
+        showStatus('progress', 'Stopping…', 'The worker is ending the job; this takes a few seconds.');
+      } else {
+        showStatus('progress', set.status === 'detecting' ? 'Detecting mangroves' : 'Making tiles', texts[set.status] || 'Working…',
+          'Stop', () => stopSource(set.source_id));
+      }
       progressFill.classList.toggle('is-indeterminate', indeterminate);
       progressFill.style.width = indeterminate ? '' : `${Math.max(2, percent)}%`;
     }
@@ -562,6 +617,30 @@
       }
       renderSources();
       refreshSet();
+    }
+
+    // Stop making tiles from a GeoTIFF (TileExplorerController::stopSource): every size still queued or running.
+    // A running job ends within a few seconds ("Stopping…" until the poll sees it); queued ones stop at once.
+    async function stopSource(sourceId) {
+      const source = sources.get(sourceId);
+      if (!source) return;
+      const confirmed = await window.AppActions.confirm({
+        title: 'Stop making tiles?',
+        message: `Making tiles from "${source.name}" stops and unfinished tiles are discarded. You can make them again later or delete the GeoTIFF.`,
+        confirmLabel: 'Stop',
+        cancelLabel: 'Keep going',
+        tone: 'danger',
+        icon: 'bi-stop-circle',
+      });
+      if (!confirmed) return;
+      try {
+        rememberSource(await request('POST', `${page.sources_url}/${sourceId}/stop`));
+      } catch (error) {
+        notify(error.message, 'error');
+      }
+      renderSources();
+      refreshSet();
+      if ([...sources.values()].some(item => item.tile_sets.some(isBusy))) schedulePoll();
     }
 
     // Polls every set that is still being made (the list pills follow too); stops when none are left.

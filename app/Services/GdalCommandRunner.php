@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Exceptions\ProcessingStopped;
+use App\Support\ProcessingStop;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 use Throwable;
@@ -71,11 +73,26 @@ class GdalCommandRunner
 
     private function execute(Process $process, int $timeout): string
     {
+        // A stop asked for before this command: don't start it.
+        ProcessingStop::check();
+
         try {
             $process->setTimeout($timeout);
-            $process->run();
+            $process->start();
+            // Polled instead of run(), so "Stop processing" (ProcessingStop) can end it; stop() kills the whole
+            // process tree (taskkill /T on Windows: cmd.exe and the GDAL program it started).
+            while ($process->isRunning()) {
+                usleep(300000);
+                $process->checkTimeout();
+                try {
+                    ProcessingStop::check();
+                } catch (ProcessingStopped $stopped) {
+                    $process->stop(3);
+                    throw $stopped;
+                }
+            }
         } catch (Throwable $exception) {
-            if ($exception instanceof RuntimeException) {
+            if ($exception instanceof ProcessingStopped || $exception instanceof RuntimeException) {
                 throw $exception;
             }
 

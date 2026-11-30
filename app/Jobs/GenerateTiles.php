@@ -2,10 +2,12 @@
 
 namespace App\Jobs;
 
+use App\Exceptions\ProcessingStopped;
 use App\Models\TileSet;
 use App\Models\TileSource;
 use App\Services\GdalCommandRunner;
 use App\Services\MangroveAreaDetector;
+use App\Support\ProcessingStop;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -41,9 +43,20 @@ class GenerateTiles implements ShouldQueue
     public function handle(GdalCommandRunner $gdal, MangroveAreaDetector $detector): void
     {
         $tileSet = TileSet::with('source')->find($this->tileSetId);
-        if ($tileSet === null || $tileSet->source === null) {
+        // Deleted, or stopped while it waited in the queue (TileExplorerController::stopSource marked it).
+        if ($tileSet === null || $tileSet->source === null || ! ProcessingStop::begin(ProcessingStop::tilesKey($tileSet->id))) {
             return;
         }
+
+        try {
+            $this->generate($gdal, $detector, $tileSet);
+        } finally {
+            ProcessingStop::end();
+        }
+    }
+
+    private function generate(GdalCommandRunner $gdal, MangroveAreaDetector $detector, TileSet $tileSet): void
+    {
 
         $source = $tileSet->source;
         $disk = Storage::disk('local');
@@ -95,6 +108,7 @@ class GenerateTiles implements ShouldQueue
                 throw new RuntimeException('Tiling failed: '.($summary['error'] ?? 'the tiling script returned no result.'));
             }
 
+            ProcessingStop::check(); // a stop asked for in the last moments still wins
             $manifest = $tileSet->manifest();
             if ($manifest === null) {
                 throw new RuntimeException('Tiling finished without a tile list.');
@@ -112,10 +126,17 @@ class GenerateTiles implements ShouldQueue
                 'generated_at' => now(),
             ]);
         } catch (Throwable $exception) {
+            if ($exception instanceof ProcessingStopped) {
+                // Half-made tiles are no use; "Make again" or another tile size starts over.
+                Storage::disk('local')->deleteDirectory($tileSet->directory());
+            }
             $tileSet->update([
                 'status' => 'failed',
                 'error_message' => mb_substr($exception->getMessage(), 0, 2000),
             ]);
+            if ($exception instanceof ProcessingStopped) {
+                return;
+            }
             Log::error('Tile generation failed.', ['tile_set_id' => $tileSet->id, 'exception' => $exception]);
         } finally {
             File::deleteDirectory($workDirectory);
@@ -175,6 +196,9 @@ class GenerateTiles implements ShouldQueue
             Storage::disk('local')->put($source->areasPath(), json_encode($result['geojson'], JSON_UNESCAPED_SLASHES));
             $source->update(['areas_status' => 'ready', 'areas_error' => null, 'areas_model' => $result['model'] ?? null]);
         } catch (Throwable $exception) {
+            if ($exception instanceof ProcessingStopped) {
+                throw $exception; // stopping is not "detection failed, tile without labels"
+            }
             $source->update(['areas_status' => 'failed', 'areas_error' => mb_substr($exception->getMessage(), 0, 2000), 'areas_model' => null]);
             Log::warning('Tile Explorer mangrove detection failed; tiles are made without labels.', [
                 'tile_source_id' => $source->id,

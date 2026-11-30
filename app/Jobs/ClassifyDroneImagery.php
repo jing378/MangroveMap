@@ -2,10 +2,12 @@
 
 namespace App\Jobs;
 
+use App\Exceptions\ProcessingStopped;
 use App\Jobs\Concerns\PreparesAiRaster;
 use App\Models\DroneImageryLayer;
 use App\Services\GdalCommandRunner;
 use App\Services\MangroveSegmentationService;
+use App\Support\ProcessingStop;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -79,9 +81,20 @@ class ClassifyDroneImagery implements ShouldQueue
     public function handle(GdalCommandRunner $gdal, MangroveSegmentationService $segmentation): void
     {
         $layer = DroneImageryLayer::find($this->layerId);
-        if ($layer === null) {
-            return; // deleted while queued
+        // Deleted, or stopped while it waited in the queue (DroneImageryController::stopProcessing marked it).
+        if ($layer === null || ! ProcessingStop::begin(ProcessingStop::droneKey($layer->id))) {
+            return;
         }
+
+        try {
+            $this->classify($gdal, $segmentation, $layer);
+        } finally {
+            ProcessingStop::end();
+        }
+    }
+
+    private function classify(GdalCommandRunner $gdal, MangroveSegmentationService $segmentation, DroneImageryLayer $layer): void
+    {
 
         $disk = Storage::disk('local');
         $workDirectory = storage_path("app/private/drone-imagery/classification-work/{$layer->id}");
@@ -124,6 +137,7 @@ class ClassifyDroneImagery implements ShouldQueue
             }
             $canopies = $this->storeCanopies($layer, $options);
 
+            ProcessingStop::check(); // a stop asked for in the last moments still wins
             $layer->refresh();
             if ($layer->segmentation_status === 'ready' && $layer->segmented_at?->toIso8601String() !== $areasVersion) {
                 // The owner saved other areas meanwhile: count the genus inside those instead.
@@ -153,6 +167,9 @@ class ClassifyDroneImagery implements ShouldQueue
                 'classification_stats' => ['genus_suggestion' => ['error' => mb_substr($message, 0, 500)]],
                 'classification_error' => $message,
             ]);
+            if ($exception instanceof ProcessingStopped) {
+                return; // the owner stopped it; "Re-run genus detection" in the review editor starts it again
+            }
             Log::error('Drone imagery genus classification failed.', [
                 'layer_id' => $layer->id,
                 'exception' => $exception,

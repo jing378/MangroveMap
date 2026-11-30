@@ -418,13 +418,43 @@
         : (value < 100 ? `${value}%${detail ? ` · ${detail}` : ''}` : 'Finishing…');
     }
 
+    // Cancel upload: aborts the slices in flight and deletes the ones already on the server (partials/chunked-upload).
+    // Once every slice is in, the server is creating the survey, so the button is turned off for that last step.
+    const cancelButton = document.getElementById('droneUploadCancel');
+    let uploadController = null;
+
+    function setCancelState(enabled, label = 'Cancel upload') {
+      cancelButton.disabled = !enabled;
+      cancelButton.innerHTML = `<i class="bi bi-x-circle" aria-hidden="true"></i> ${label}`;
+    }
+
+    cancelButton.addEventListener('click', async () => {
+      if (!uploadController || uploadController.signal.aborted) return;
+      const confirmed = await window.AppActions.confirm({
+        title: 'Cancel the upload?',
+        message: 'The upload stops and the part already sent is deleted from the server. Your chosen files stay selected, so you can upload them again.',
+        confirmLabel: 'Cancel upload',
+        cancelLabel: 'Keep uploading',
+        tone: 'danger',
+        icon: 'bi-x-circle',
+      });
+      // The upload may have finished (or reached its last step) while the question was open.
+      if (!confirmed || !uploadController || cancelButton.disabled) return;
+      setCancelState(false, 'Cancelling…');
+      uploadController.abort();
+    });
+
     async function upload(files, name) {
+      uploadController = new AbortController();
+      setCancelState(true);
       const result = await window.ChunkedUpload.upload({
         url: page.uploads_url,
         files,
         fields: { name },
         parallel: page.upload_parallel,
         resumeKey: 'droneUpload.resume',
+        signal: uploadController.signal,
+        onFinishing: () => setCancelState(false),
         onProgress: ({ loaded, total, speed }) => {
           const detail = [`${formatBytes(loaded)} of ${formatBytes(total)}`, speed > 0 ? `${formatBytes(speed)}/s` : '']
             .filter(Boolean).join(' · ');
@@ -569,9 +599,14 @@
         showMessage('Upload complete. The server is preparing a preview and running AI mangrove detection. You can leave this page; come back when it says "Ready for your review".');
         await loadLayers();
       } catch (error) {
-        showMessage(error.message, true);
-        loadLayers().catch(() => {});
+        if (error.cancelled) {
+          showMessage('Upload cancelled. Nothing was saved; your files are still selected if you want to try again.');
+        } else {
+          showMessage(error.message, true);
+          loadLayers().catch(() => {});
+        }
       } finally {
+        uploadController = null;
         uploading = false;
         updateSubmitState(); // the form was reset on success, so this disables it again
         renderSelection(); // empty after a successful upload; buttons usable again after a failed one
@@ -704,6 +739,9 @@
       if (layer.review_state === 'rejected' && layer.delineation_url) {
         actions.append(linkButton(layer.delineation_url, 'Revise delineation', 'bi-arrow-repeat', true));
       }
+      // Stop processing (DroneImageryController::stopProcessing): while a job is queued or running on this layer.
+      if (layer.stop_url) actions.append(stopButton(layer));
+
       const remove = element('button', 'drone-btn danger');
       remove.type = 'button';
       remove.innerHTML = '<i class="bi bi-trash"></i> Delete';
@@ -738,6 +776,52 @@
 
       item.append(head, steps, stateText, actions);
       return item;
+    }
+
+    // What stopping does depends on the step (see DroneImageryController::stopProcessing).
+    function stopEffect(layer) {
+      if (layer.status === 'queued' || layer.status === 'processing') {
+        return { title: 'Stop and remove this upload?', message: `"${layer.name}" is still being prepared, so there is nothing to keep yet: stopping removes the upload. You can upload the files again later.`, label: 'Stop and remove' };
+      }
+      if (layer.status === 'finalizing') {
+        return { title: 'Stop building the map?', message: 'Your review and mangrove areas are kept. Open the review and confirm again when you want to finish it.', label: 'Stop' };
+      }
+      return { title: 'Stop the AI?', message: 'The AI detection stops. Your imagery stays; you can run the AI again from the review.', label: 'Stop' };
+    }
+
+    function stopButton(layer) {
+      const button = element('button', 'drone-btn danger');
+      button.type = 'button';
+      if (layer.stopping) {
+        button.disabled = true;
+        button.innerHTML = '<span class="drone-spinner" aria-hidden="true"></span> Stopping…';
+        return button;
+      }
+      button.innerHTML = '<i class="bi bi-stop-circle"></i> Stop processing';
+      button.title = 'Stop the processing that is running on this imagery';
+      button.addEventListener('click', async () => {
+        const effect = stopEffect(layer);
+        let answer = null;
+        const outcome = await window.AppActions.run({
+          confirm: { title: effect.title, message: effect.message, confirmLabel: effect.label, cancelLabel: 'Keep processing', tone: 'danger', icon: 'bi-stop-circle' },
+          button,
+          busyLabel: 'Stopping…',
+          task: async () => {
+            const response = await fetch(layer.stop_url, {
+              method: 'POST',
+              headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken },
+              credentials: 'same-origin',
+            });
+            answer = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(answer.message || 'Unable to stop the processing.');
+          },
+        });
+        if (outcome.status !== 'done') return;
+        // "stopping": the worker ends the command within a few seconds; the list checks back quickly until then.
+        if (answer?.state !== 'stopping') window.AppActions.notify(answer?.message || 'Processing stopped.', 'success');
+        await loadLayers();
+      });
+      return button;
     }
 
     function render(layers) {
@@ -844,7 +928,9 @@
 
       clearTimeout(pollTimer);
       if (owned.some(layer => stageOf(layer).busy || isClassifying(layer)) || others.some(layer => otherStage(layer).busy)) {
-        pollTimer = setTimeout(() => loadLayers().catch(error => console.error('Unable to refresh drone imagery.', error)), 5000);
+        // Faster while a stop is under way, so "Stopping…" turns into the result soon after the job ends.
+        const delay = owned.some(layer => layer.stopping) ? 1500 : 5000;
+        pollTimer = setTimeout(() => loadLayers().catch(error => console.error('Unable to refresh drone imagery.', error)), delay);
       }
       return owned;
     }

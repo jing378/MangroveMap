@@ -391,6 +391,33 @@
             display: none;
         }
 
+        /* Cancel the running upload: under the progress bar, quiet until hovered. */
+        .upload-cancel-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 8px;
+            padding: 6px 12px;
+            border: 1px solid var(--bd-f0c4bd, #f0c4bd);
+            border-radius: 8px;
+            background: var(--bg-ffffff, #ffffff);
+            color: var(--fg-c0392b, #c0392b);
+            font: inherit;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .upload-cancel-btn:hover:not(:disabled) {
+            background: var(--bg-fdf0ee, #fdf0ee);
+            border-color: #c0392b;
+        }
+
+        .upload-cancel-btn:disabled {
+            cursor: not-allowed;
+            opacity: .55;
+        }
+
         .tx-progress-label {
             display: flex;
             justify-content: space-between;
@@ -1373,6 +1400,8 @@
                         <div class="tx-progress-track" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="txUploadBar">
                             <div class="tx-progress-fill" id="txUploadFill"></div>
                         </div>
+                        {{-- Stops the upload and deletes what already reached the server (tile-explorer-scripts). --}}
+                        <button type="button" class="upload-cancel-btn" id="txUploadCancel"><i class="bi bi-x-circle" aria-hidden="true"></i> Cancel upload</button>
                     </div>
                     <div id="txUploadMessage" class="tx-upload-message" role="status" aria-live="polite"></div>
                 </form>

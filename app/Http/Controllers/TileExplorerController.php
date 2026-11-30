@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\ProcessingStopped;
 use App\Jobs\GenerateTiles;
 use App\Models\DroneImageryLayer;
 use App\Models\TileSet;
 use App\Models\TileSource;
 use App\Models\User;
 use App\Services\MangroveSegmentationService;
+use App\Support\ProcessingStop;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -154,6 +156,31 @@ class TileExplorerController extends Controller
         } catch (Throwable $exception) {
             TileSet::whereIn('id', $sets->pluck('id'))->update(['status' => 'failed', 'error_message' => 'Unable to queue tile generation. Please try again later.']);
             Log::error('Unable to queue mangrove detection for Tile Explorer.', ['tile_source_id' => $source->id, 'exception' => $exception]);
+        }
+
+        return response()->json($this->sourcePayload($source->refresh()->load('tileSets')), 202);
+    }
+
+    /**
+     * "Stop" on a GeoTIFF whose tiles are being made: every tile set of it that is queued or running stops and
+     * is marked "Stopped by you." (Make again starts it over; the GeoTIFF can then be deleted). A running job is
+     * asked to stop through ProcessingStop and finishes the stop itself within a second; a queued one is marked
+     * here and skips itself when its turn comes.
+     */
+    public function stopSource(Request $request, int $sourceId): JsonResponse
+    {
+        $source = $this->source($request, $sourceId)->load('tileSets');
+        $busy = $source->tileSets->filter(fn (TileSet $set) => $set->isBusy());
+        if ($busy->isEmpty()) {
+            return response()->json(['message' => 'These tiles are not being made any more.'], 409);
+        }
+
+        foreach ($busy as $set) {
+            $key = ProcessingStop::tilesKey($set->id);
+            ProcessingStop::request($key);
+            if (! ProcessingStop::isRunning($key)) {
+                $set->update(['status' => 'failed', 'error_message' => ProcessingStopped::MESSAGE]);
+            }
         }
 
         return response()->json($this->sourcePayload($source->refresh()->load('tileSets')), 202);
@@ -375,6 +402,8 @@ class TileExplorerController extends Controller
             'source_id' => $tileSet->tile_source_id,
             'tile_size' => $tileSet->tile_size,
             'status' => $tileSet->status,
+            // "Stop" was pressed and the running job has not ended yet (ProcessingStop).
+            'stopping' => $tileSet->isBusy() && ProcessingStop::requested(ProcessingStop::tilesKey($tileSet->id)),
             'tile_count' => $tileSet->tile_count,
             'mangrove_tile_count' => $tileSet->mangrove_tile_count,
             'columns' => $tileSet->columns,

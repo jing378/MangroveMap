@@ -6,11 +6,24 @@
      const result = await window.ChunkedUpload.upload({
        url, files, fields: { name, purpose, tile_size }, parallel, resumeKey,
        onProgress: ({ loaded, total, speed }) => {}, onResumed: bytes => {},
-     });   // result = the complete() JSON; errors are thrown with .status --}}
+       signal,                  // optional AbortSignal: aborting it cancels the upload (see below)
+       onFinishing: () => {},   // every slice is in; the server starts putting the files together
+     });   // result = the complete() JSON; errors are thrown with .status
+
+     Cancelling (signal.abort()) stops the requests in flight, deletes the session's slices on the server
+     (drone-imagery.uploads.cancel) and forgets the resume point, then throws an error with .cancelled = true.
+     It applies until onFinishing: from then on the server is creating the layer, so the upload just finishes. --}}
 <script>
   window.ChunkedUpload ??= (() => {
     const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
-    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const cancelledError = () => Object.assign(new Error('The upload was cancelled.'), { status: 0, cancelled: true });
+    // Resolves after ms, or rejects at once when the signal aborts (retry back-off, rate-limit waits).
+    const wait = (ms, signal = null) => new Promise((resolve, reject) => {
+      if (signal?.aborted) { reject(cancelledError()); return; }
+      const onAbort = () => { clearTimeout(timer); reject(cancelledError()); };
+      const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, ms);
+      signal?.addEventListener('abort', onAbort, { once: true });
+    });
     // Not worth retrying: signed out, not allowed, session gone, or the server's size limit.
     const FATAL_STATUSES = [401, 403, 404, 413, 419];
     const MAX_ATTEMPTS = 6;
@@ -21,9 +34,13 @@
       return `${Math.max(1, Math.round(bytes / 1024))} KB`;
     }
 
-    function send(method, url, body = null, { contentType = null, onProgress = null } = {}) {
+    function send(method, url, body = null, { contentType = null, onProgress = null, signal = null } = {}) {
       return new Promise((resolve, reject) => {
+        if (signal?.aborted) { reject(cancelledError()); return; }
         const request = new XMLHttpRequest();
+        const onAbort = () => request.abort();
+        signal?.addEventListener('abort', onAbort, { once: true });
+        const settle = () => signal?.removeEventListener('abort', onAbort);
         request.open(method, url);
         request.withCredentials = true;
         request.setRequestHeader('Accept', 'application/json');
@@ -34,11 +51,11 @@
             if (event.lengthComputable) onProgress(event.loaded);
           });
         }
-        const fail = (text, status = 0) => reject(Object.assign(new Error(text), {
+        const fail = (text, status = 0) => { settle(); reject(Object.assign(new Error(text), {
           status,
           // Seconds the rate limiter asks us to wait (HTTP 429), when it says.
           retryAfter: status === 429 ? Number.parseInt(request.getResponseHeader('Retry-After') || '', 10) || null : null,
-        }));
+        })); };
         request.addEventListener('load', () => {
           let payload;
           try {
@@ -55,10 +72,11 @@
             fail(validationError || payload.message || 'Unable to upload the GeoTIFF files.', request.status);
             return;
           }
+          settle();
           resolve(payload);
         });
         request.addEventListener('error', () => fail('Network error while uploading.'));
-        request.addEventListener('abort', () => fail('The upload was cancelled.'));
+        request.addEventListener('abort', () => { settle(); reject(cancelledError()); });
         request.send(body);
       });
     }
@@ -73,7 +91,7 @@
           return await send(method, url, body, options);
         } catch (error) {
           if (error.status !== 429 || attempt >= MAX_ATTEMPTS) throw error;
-          await wait(rateLimitDelay(error));
+          await wait(rateLimitDelay(error), options.signal);
         }
       }
     }
@@ -85,29 +103,41 @@
       try { value ? localStorage.setItem(key, JSON.stringify(value)) : localStorage.removeItem(key); } catch {}
     }
 
-    async function openSession({ url, files, fields, resumeKey }, signature) {
+    async function openSession({ url, files, fields, resumeKey, signal }, signature) {
       const saved = readResume(resumeKey);
       if (saved?.signature === signature) {
         try {
-          const status = await send('GET', `${url}/${saved.id}`);
+          const status = await send('GET', `${url}/${saved.id}`, null, { signal });
           return { id: saved.id, chunkSize: status.chunk_size, received: status.received, resumed: true };
-        } catch {
+        } catch (error) {
+          if (error.cancelled) throw error;
           writeResume(resumeKey, null); // expired or removed: start over
         }
       }
       const created = await sendRetryingRateLimit('POST', url, JSON.stringify({
         ...fields,
         files: files.map(file => ({ name: file.name, size: file.size })),
-      }), { contentType: 'application/json' });
+      }), { contentType: 'application/json', signal });
       writeResume(resumeKey, { signature, id: created.upload_id });
       return { id: created.upload_id, chunkSize: created.chunk_size, received: files.map(() => []), resumed: false };
     }
 
     async function upload(options) {
-      const { url, files, fields = {}, parallel = 4, resumeKey = 'chunkedUpload.resume', onProgress = () => {}, onResumed = () => {} } = options;
+      const {
+        url, files, fields = {}, parallel = 4, resumeKey = 'chunkedUpload.resume',
+        onProgress = () => {}, onResumed = () => {}, onFinishing = () => {}, signal = null,
+      } = options;
       const signature = JSON.stringify([fields, files.map(file => [file.name, file.size, file.lastModified])]);
-      const session = await openSession({ url, files, fields, resumeKey }, signature);
+      const session = await openSession({ url, files, fields, resumeKey, signal }, signature);
       const sessionUrl = `${url}/${session.id}`;
+
+      // Cancelled: drop the slices already on the server and the resume point, so nothing is left behind.
+      async function discard() {
+        writeResume(resumeKey, null);
+        try { await send('DELETE', sessionUrl); } catch {} // gone already, or offline: pruned after 24 h anyway
+        throw cancelledError();
+      }
+      if (signal?.aborted) return discard();
 
       const total = files.reduce((sum, file) => sum + file.size, 0);
       let confirmed = 0;
@@ -143,6 +173,7 @@
             await send('PUT', chunkUrl, task.file.slice(task.start, task.end), {
               contentType: 'application/octet-stream',
               onProgress: bytes => { inFlight.set(task, bytes); report(); },
+              signal,
             });
             inFlight.delete(task);
             confirmed += task.end - task.start;
@@ -151,9 +182,9 @@
           } catch (error) {
             inFlight.delete(task);
             report();
-            if (failure || FATAL_STATUSES.includes(error.status) || attempt >= MAX_ATTEMPTS) throw error;
+            if (error.cancelled || failure || FATAL_STATUSES.includes(error.status) || attempt >= MAX_ATTEMPTS) throw error;
             // Rate limited: wait as long as the server says. Otherwise 2 s, 4 s, 8 s … rides out short drop-outs.
-            await wait(error.status === 429 ? rateLimitDelay(error) : Math.min(30000, 1000 * 2 ** attempt));
+            await wait(error.status === 429 ? rateLimitDelay(error) : Math.min(30000, 1000 * 2 ** attempt), signal);
           }
         }
       }
@@ -168,12 +199,15 @@
         }
       }
       await Promise.all(Array.from({ length: Math.min(parallel || 4, tasks.length) }, worker));
+      if (signal?.aborted || failure?.cancelled) return discard();
       if (failure) {
         if (failure.status === 404) writeResume(resumeKey, null);
         else failure.message += ` ${formatBytes(confirmed)} of ${formatBytes(total)} is saved; choose the same file${files.length === 1 ? '' : 's'} and upload again to continue from there.`;
         throw failure;
       }
 
+      // Past this point the server creates the layer / tile source, so cancelling no longer applies.
+      onFinishing();
       const result = await sendRetryingRateLimit('POST', `${sessionUrl}/complete`);
       writeResume(resumeKey, null);
       return result;

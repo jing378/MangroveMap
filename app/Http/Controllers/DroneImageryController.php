@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\ProcessingStopped;
 use App\Jobs\ClassifyDroneImagery;
 use App\Jobs\FinalizeDroneImagery;
 use App\Jobs\ProcessDroneImagery;
@@ -14,6 +15,7 @@ use App\Services\BoundaryResolver;
 use App\Services\DelineationReassessment;
 use App\Services\DroneImageryDelineationPublisher;
 use App\Services\MangroveSegmentationService;
+use App\Support\ProcessingStop;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -118,7 +120,12 @@ class DroneImageryController extends Controller
         $reviewState = $layer->reviewState();
         $isPublished = $layer->isPublished();
 
+        $busy = $layer->isProcessing() || $layer->isRunningAi();
+
         return [
+            // "Stop processing" (stopProcessing): the owner's, while a job is queued or running on this layer.
+            'stop_url' => $isOwner && $busy ? route('drone-imagery.stop', $layer->id) : null,
+            'stopping' => $isOwner && $busy && ProcessingStop::requested(ProcessingStop::droneKey($layer->id)),
             'review_url' => $isOwner && $layer->isReviewable() ? route('drone-imagery.edit', $layer->id) : null,
             'has_pending_edits' => $isOwner && $layer->hasPendingEdits(),
             // Expert review of the delineation submitted from this imagery (null = none submitted yet).
@@ -1414,6 +1421,59 @@ class DroneImageryController extends Controller
         $layer->deleteWithStoredFiles();
 
         return response()->json(['action' => 'deleted', 'deleted_delineations' => $removed->count()]);
+    }
+
+    /**
+     * "Stop processing" on Drone Upload (the owner only). What stops depends on the step:
+     * - preparing a new upload (queued / processing): the upload is deleted, there is nothing usable yet;
+     * - finalizing after the review: the layer fails with FinalizeDroneImagery::STOPPED_MESSAGE, keeping its
+     *   mosaic and areas, so confirming again finishes it;
+     * - AI mangrove areas or genus detection: that step is marked "Stopped by you." and can be run again
+     *   from the review editor.
+     * A job running right now is asked to stop (ProcessingStop; it ends its command within a second and does
+     * the above itself, so the answer is "stopping"); a job still waiting in the queue is handled here at once
+     * and skips itself when its turn comes.
+     */
+    public function stopProcessing(Request $request, int $layerId): JsonResponse
+    {
+        $layer = DroneImageryLayer::query()->where('user_id', $request->user()->id)->findOrFail($layerId);
+        if (! $layer->isProcessing() && ! $layer->isRunningAi()) {
+            return response()->json(['message' => 'This imagery is not being processed any more.'], 409);
+        }
+
+        $key = ProcessingStop::droneKey($layer->id);
+        ProcessingStop::request($key);
+        if (ProcessingStop::isRunning($key)) {
+            return response()->json([
+                'state' => 'stopping',
+                'message' => 'Stopping… this takes a few seconds.',
+            ], 202);
+        }
+
+        if ($layer->status === 'finalizing') {
+            $layer->update(['status' => 'failed', 'error_message' => FinalizeDroneImagery::STOPPED_MESSAGE]);
+
+            return response()->json(['state' => 'stopped', 'message' => 'Finishing was stopped. Confirm the review again to finish it.']);
+        }
+
+        if ($layer->isProcessing()) {
+            $layer->deleteWithStoredFiles();
+
+            return response()->json(['state' => 'deleted', 'message' => "Processing stopped and \"{$layer->name}\" was removed."]);
+        }
+
+        if ($layer->isSegmenting()) {
+            $layer->update(['segmentation_status' => 'failed', 'segmentation_error' => ProcessingStopped::MESSAGE]);
+        }
+        if ($layer->isClassifying()) {
+            $layer->update([
+                'classification_status' => 'failed',
+                'classification_stats' => ['genus_suggestion' => ['error' => ProcessingStopped::MESSAGE]],
+                'classification_error' => ProcessingStopped::MESSAGE,
+            ]);
+        }
+
+        return response()->json(['state' => 'stopped', 'message' => 'AI detection was stopped. You can run it again from the review editor.']);
     }
 
     public function tile(Request $request, int $layerId, int $z, int $x, int $y): Response|BinaryFileResponse

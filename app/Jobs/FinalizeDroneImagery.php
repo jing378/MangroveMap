@@ -2,10 +2,12 @@
 
 namespace App\Jobs;
 
+use App\Exceptions\ProcessingStopped;
 use App\Jobs\Concerns\InteractsWithDroneRasters;
 use App\Models\DroneImageryLayer;
 use App\Services\DroneImageryDelineationPublisher;
 use App\Services\GdalCommandRunner;
+use App\Support\ProcessingStop;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -27,6 +29,9 @@ class FinalizeDroneImagery implements ShouldQueue
 {
     use Dispatchable, InteractsWithDroneRasters, InteractsWithQueue, Queueable, SerializesModels;
 
+    /** The layer's error after "Stop processing": it keeps its mosaic and areas, so confirming again finishes it. */
+    public const STOPPED_MESSAGE = 'Stopped by you. Open the review editor and confirm again to finish this survey.';
+
     public int $tries = 1;
 
     public int $timeout = 7200;
@@ -39,7 +44,21 @@ class FinalizeDroneImagery implements ShouldQueue
 
     public function handle(GdalCommandRunner $gdal): void
     {
-        $layer = DroneImageryLayer::findOrFail($this->layerId);
+        $layer = DroneImageryLayer::find($this->layerId);
+        // Deleted, or stopped while it waited in the queue (DroneImageryController::stopProcessing marked it).
+        if ($layer === null || ! ProcessingStop::begin(ProcessingStop::droneKey($layer->id))) {
+            return;
+        }
+
+        try {
+            $this->finalize($gdal, $layer);
+        } finally {
+            ProcessingStop::end();
+        }
+    }
+
+    private function finalize(GdalCommandRunner $gdal, DroneImageryLayer $layer): void
+    {
         $localDisk = Storage::disk('local');
         $processedDirectory = "drone-imagery/processed/{$layer->id}";
         $tileRelativePath = "drone-imagery/tiles/{$layer->id}";
@@ -166,10 +185,15 @@ class FinalizeDroneImagery implements ShouldQueue
             $this->deleteFinalOutputs($layer);
             $layer->update([
                 'status' => 'failed',
-                'error_message' => mb_substr($exception->getMessage(), 0, 2000),
+                'error_message' => $exception instanceof ProcessingStopped
+                    ? self::STOPPED_MESSAGE
+                    : mb_substr($exception->getMessage(), 0, 2000),
                 'final_mosaic_path' => null,
                 'tiles_path' => null,
             ]);
+            if ($exception instanceof ProcessingStopped) {
+                return;
+            }
             Log::error('Drone imagery finalizing failed.', [
                 'layer_id' => $layer->id,
                 'exception' => $exception,

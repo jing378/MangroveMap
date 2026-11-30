@@ -2,11 +2,13 @@
 
 namespace App\Jobs;
 
+use App\Exceptions\ProcessingStopped;
 use App\Jobs\Concerns\InteractsWithDroneRasters;
 use App\Models\DroneImageryLayer;
 use App\Services\DroneBatchFootprints;
 use App\Services\DronePhotoGeoreferencer;
 use App\Services\GdalCommandRunner;
+use App\Support\ProcessingStop;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -40,7 +42,21 @@ class ProcessDroneImagery implements ShouldQueue
 
     public function handle(GdalCommandRunner $gdal): void
     {
-        $layer = DroneImageryLayer::with('files')->findOrFail($this->layerId);
+        $layer = DroneImageryLayer::with('files')->find($this->layerId);
+        // Deleted, or stopped while it waited in the queue (DroneImageryController::stopProcessing did the rest).
+        if ($layer === null || ! ProcessingStop::begin(ProcessingStop::droneKey($layer->id))) {
+            return;
+        }
+
+        try {
+            $this->process($gdal, $layer);
+        } finally {
+            ProcessingStop::end();
+        }
+    }
+
+    private function process(GdalCommandRunner $gdal, DroneImageryLayer $layer): void
+    {
         $localDisk = Storage::disk('local');
         $processedDirectory = "drone-imagery/processed/{$layer->id}";
         $tileRelativePath = "drone-imagery/tiles/{$layer->id}";
@@ -145,6 +161,7 @@ class ProcessDroneImagery implements ShouldQueue
             $mosaicInfo = $this->readRasterInfo($gdal, $mosaicPath, $workDirectory);
             $bounds = $this->readWgs84Bounds($mosaicInfo);
             $this->renderPreview($gdal, $mosaicInfo, $mosaicPath, $localDisk->path($previewRelativePath), $workDirectory);
+            ProcessingStop::check(); // a stop asked for in the last moments still wins
 
             $layer->update([
                 'status' => 'awaiting_review',
@@ -177,6 +194,14 @@ class ProcessDroneImagery implements ShouldQueue
                 $this->queueSegmentation($layer);
             }
         } catch (Throwable $exception) {
+            if ($exception instanceof ProcessingStopped) {
+                // Stopped by the owner before anything usable existed: the upload goes, like a delete.
+                File::deleteDirectory($workDirectory);
+                $layer->deleteWithStoredFiles();
+                Log::info('Drone imagery processing stopped by its owner; the upload was deleted.', ['layer_id' => $layer->id]);
+
+                return;
+            }
             $localDisk->deleteDirectory($tileRelativePath);
             $localDisk->deleteDirectory($processedDirectory);
             $layer->update([

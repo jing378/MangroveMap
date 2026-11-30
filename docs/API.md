@@ -62,6 +62,7 @@ Limits are per user (or per IP for guests), per minute, and each endpoint counts
 | `POST /tile-explorer/sources/{id}/sets`, `.../download` | 20 |
 | `POST /tile-explorer/sets/{id}/drone-imagery` | 10 |
 | `POST /tile-explorer/sources/{id}/detect` | 10 |
+| `POST /drone-imagery/{id}/stop`, `POST /tile-explorer/sources/{id}/stop` | 20 |
 
 ## Map data
 
@@ -211,6 +212,7 @@ The AI runs in two separate jobs, each with its own status in the layer payloads
 | `PUT /drone-imagery/{id}/edits` | Save review edits |
 | `POST /drone-imagery/{id}/confirm` | Confirm the review. The first confirm also needs `delineation` (`name`, `genera`, `notes`, and optionally `reassesses_delineation_id`: one of the `reassessment_candidates`, to submit it as a re-survey of that area; `422` when the areas no longer overlap it). Creates the delineation. |
 | `DELETE /drone-imagery/{id}` | Delete your own layer together with the delineation submitted from it, whatever its review state (`{"action": "deleted", "deleted_delineations": 0\|1}`; a resident's sends experts `DelineationWithdrawn`), or hide someone else's (`{"action": "hidden"}`) |
+| `POST /drone-imagery/{id}/stop` | Stop processing (owner only, else `404`; `409` when nothing runs). A job running now is asked to stop: `202` `{"state": "stopping"}`, it ends within seconds and layers show `stopping: true` until then. Otherwise at once: a new upload still being prepared is deleted (`{"state": "deleted"}`); finalizing becomes `failed` with "Stopped by you. Open the review editor and confirm again…"; AI areas or genus detection become `failed` with "Stopped by you." (`{"state": "stopped"}`). Owners' layers carry `stop_url` while a job is queued or running |
 | `GET /drone-imagery/{id}/tiles/{z}/{x}/{y}` | Map tile (PNG), only for users allowed to see the layer |
 | `GET /imagery/{id}/tiles/{z}/{x}/{y}` | Public map tile, for published layers only |
 
@@ -224,6 +226,7 @@ The AI runs in two separate jobs, each with its own status in the layer payloads
 | `POST /tile-explorer/sets/{id}/drone-imagery` | Send the chosen tiles to Drone Imagery: their GeoTIFFs are copied into a new drone layer (one batch, the tiles stay) and queued like a Drone Upload. Body: `ids` (at most `gdal.max_upload_files`), optional `name` (defaults to the GeoTIFF's name). Returns `202` with the layer (`id`, `name`, `status`, `source_type`, `file_count`, `drone_upload_url`), `409` if the set isn't ready. |
 | `GET /tile-explorer/sets/{id}/tiles/{tileId}/{variant}` | One tile image or thumbnail |
 | `POST /tile-explorer/sources/{id}/detect` | Detect the mangroves again with the current extent model (`ML_DRONE_EXTENT_MODEL`) and remake every tile size of the GeoTIFF with the new labels, one after another. No body. Returns `202` with the GeoTIFF (`areas_status`/`areas_model` cleared, every `tile_sets[].status` `queued`), `409` while tiles are being made, `422` when it has no tiles yet. Each GeoTIFF in the page data and `GET /tile-explorer/sets/{id}` (`source`) has `areas_model` (`roboflow`, `unet`, `yolo`, or null for uploads labelled before it was recorded) and `areas_model_label`. |
+| `POST /tile-explorer/sources/{id}/stop` | Stop making tiles: every tile size of the GeoTIFF that is queued or running. Queued ones become `failed` with `error_message` "Stopped by you." at once; a running one is asked to stop (its `stopping` is `true` until it ends, then the same). Returns `202` with the GeoTIFF, `409` when nothing is being made |
 | `DELETE /tile-explorer/sources/{id}` | Delete the GeoTIFF and its tiles. Returns `409` while tiles are still being made. |
 
 ## Notifications

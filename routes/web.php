@@ -215,6 +215,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->whereNumber('sourceId')
         ->middleware('throttle:10,1,tile-explorer.sources.detect')
         ->name('tile-explorer.sources.detect');
+    // Stop making tiles (every queued or running tile size of this GeoTIFF; App\Support\ProcessingStop).
+    Route::post('/tile-explorer/sources/{sourceId}/stop', [TileExplorerController::class, 'stopSource'])
+        ->whereNumber('sourceId')
+        ->middleware('throttle:20,1,tile-explorer.sources.stop')
+        ->name('tile-explorer.sources.stop');
     Route::delete('/tile-explorer/sources/{sourceId}', [TileExplorerController::class, 'destroySource'])
         ->whereNumber('sourceId')
         ->name('tile-explorer.sources.destroy');
@@ -236,6 +241,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/drone-imagery/{layerId}', [DroneImageryController::class, 'destroy'])
         ->whereNumber('layerId')
         ->name('drone-imagery.destroy');
+    // Stop processing (the owner): ends the running or queued job on this layer (App\Support\ProcessingStop).
+    Route::post('/drone-imagery/{layerId}/stop', [DroneImageryController::class, 'stopProcessing'])
+        ->whereNumber('layerId')
+        ->middleware('throttle:20,1,drone-imagery.stop')
+        ->name('drone-imagery.stop');
     Route::get('/drone-imagery/{layerId}/tiles/{z}/{x}/{y}', [DroneImageryController::class, 'tile'])
         ->whereNumber(['layerId', 'z', 'x', 'y'])
         ->name('drone-imagery.tile');

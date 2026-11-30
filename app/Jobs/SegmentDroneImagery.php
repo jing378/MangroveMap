@@ -2,11 +2,13 @@
 
 namespace App\Jobs;
 
+use App\Exceptions\ProcessingStopped;
 use App\Jobs\Concerns\PreparesAiRaster;
 use App\Models\DroneImageryLayer;
 use App\Services\GdalCommandRunner;
 use App\Services\MangroveSegmentationService;
 use App\Services\SegmentationFeatureBuilder;
+use App\Support\ProcessingStop;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -45,7 +47,25 @@ class SegmentDroneImagery implements ShouldQueue
         MangroveSegmentationService $segmentation,
         SegmentationFeatureBuilder $featureBuilder,
     ): void {
-        $layer = DroneImageryLayer::findOrFail($this->layerId);
+        $layer = DroneImageryLayer::find($this->layerId);
+        // Deleted, or stopped while it waited in the queue (DroneImageryController::stopProcessing marked it).
+        if ($layer === null || ! ProcessingStop::begin(ProcessingStop::droneKey($layer->id))) {
+            return;
+        }
+
+        try {
+            $this->segment($gdal, $segmentation, $featureBuilder, $layer);
+        } finally {
+            ProcessingStop::end();
+        }
+    }
+
+    private function segment(
+        GdalCommandRunner $gdal,
+        MangroveSegmentationService $segmentation,
+        SegmentationFeatureBuilder $featureBuilder,
+        DroneImageryLayer $layer,
+    ): void {
         $localDisk = Storage::disk('local');
         $workDirectory = storage_path("app/private/drone-imagery/segmentation-work/{$layer->id}");
         $resultRelativePath = "drone-imagery/processed/{$layer->id}/ai_extent.json";
@@ -109,6 +129,7 @@ class SegmentDroneImagery implements ShouldQueue
                 (int) config('ml.drone.max_vertices', 300),
             );
 
+            ProcessingStop::check(); // a stop asked for in the last moments still wins
             $groundPixelM2 = $raster['pixel_m'] ** 2;
             $stats = [
                 'mangrove_area_ha' => round(((int) ($prediction['pixels_mangrove'] ?? 0)) * $groundPixelM2 / 10000, 3),
@@ -149,6 +170,9 @@ class SegmentDroneImagery implements ShouldQueue
                 'segmentation_status' => 'failed',
                 'segmentation_error' => mb_substr($exception->getMessage(), 0, 2000),
             ]);
+            if ($exception instanceof ProcessingStopped) {
+                return; // the owner stopped it; they can run the AI again from the review editor
+            }
             Log::error('Drone imagery segmentation failed.', [
                 'layer_id' => $layer->id,
                 'exception' => $exception,
