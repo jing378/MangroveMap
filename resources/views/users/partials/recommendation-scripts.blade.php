@@ -835,6 +835,7 @@
       if (document.body.classList.contains('is-area-editing') === on) return;
       document.body.classList.toggle('is-area-editing', on);
       document.querySelector('#mapRightPanel .scroll')?.scrollTo?.({ top: 0 });
+      syncRecQuickJump();
     }
 
     function updatePanelActions() {
@@ -1058,6 +1059,7 @@
       resetHistory();
       renderReferenceAreas();
       renderDraft();
+      syncRecQuickJump();
     }
 
     modeButtons.forEach(button => button.addEventListener('click', () => setMode(button.dataset.mode)));
@@ -1217,6 +1219,153 @@
       closeDraft(true);
       showSuccessModal(outcome.result.message || 'Planting recommendation deleted.', 'Deleted');
     });
+
+    // ---- Search (#recQuickJump): saved recommendations and approved delineations ----
+    // Like the Map page's quick jump (workspace-scripts), with a section per kind. Picking a recommendation
+    // opens it; picking an approved area starts a new recommendation from its largest polygon. Both ask
+    // before discarding unsaved changes (confirmDiscardDraft, inside openRecommendation / startDraftFromReference).
+    const recQuickJumpInput = document.getElementById('recQuickJumpInput');
+    const recQuickJumpResults = document.getElementById('recQuickJumpResults');
+    const REC_QUICK_JUMP_LIMIT = 6; // per section
+
+    function featurePlaces(features) {
+      return [...new Set((features || []).map(feature => feature.location).filter(Boolean))];
+    }
+
+    function largestFeature(features) {
+      return (features || []).reduce((best, feature) => {
+        const size = Number(feature.area_ha) > 0 ? Number(feature.area_ha) : polygonAreaHectares(feature.coords);
+        return !best || size > best.size ? { feature, size } : best;
+      }, null)?.feature || null;
+    }
+
+    // These two look the elements up themselves: setMode / setAreaEditFocus may call them before this block runs.
+    function closeRecQuickJump() {
+      const results = document.getElementById('recQuickJumpResults');
+      if (!results) return;
+      results.hidden = true;
+      document.getElementById('recQuickJumpInput')?.setAttribute('aria-expanded', 'false');
+    }
+
+    // Hidden while drawing a new area or editing a saved one's boundary, where map clicks matter.
+    function syncRecQuickJump() {
+      if (!document.getElementById('recQuickJump')) return;
+      const off = mode === 'draw' || document.body.classList.contains('is-area-editing');
+      document.body.classList.toggle('rec-quick-jump-off', off);
+      if (off) closeRecQuickJump();
+    }
+
+    function quickJumpResultButton(iconClass, iconColor, title, meta, onPick) {
+      const result = document.createElement('button');
+      result.type = 'button';
+      result.className = 'quick-jump-result';
+      const heading = document.createElement('span');
+      heading.className = 'quick-jump-result-heading';
+      const icon = document.createElement('i');
+      icon.className = `bi ${iconClass}`;
+      icon.setAttribute('aria-hidden', 'true');
+      if (iconColor) icon.style.color = iconColor;
+      const name = document.createElement('span');
+      name.className = 'quick-jump-result-name';
+      name.textContent = title;
+      heading.append(icon, name);
+      const metaLine = document.createElement('span');
+      metaLine.className = 'quick-jump-result-meta';
+      metaLine.textContent = meta;
+      result.append(heading, metaLine);
+      result.addEventListener('click', () => {
+        recQuickJumpInput.value = title;
+        closeRecQuickJump();
+        onPick();
+      });
+      return result;
+    }
+
+    function renderRecQuickJump(query = '') {
+      if (!recQuickJumpResults) return;
+      const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+      const matches = text => terms.every(term => text.toLocaleLowerCase().includes(term));
+
+      const recMatches = recommendations.filter(rec => matches([
+        rec.name, rec.suitability_label, rec.delineation_name, rec.expert_name,
+        ...(rec.recommended_genera || []).flatMap(genus => [genus, genusLocalNames[genus] || '']),
+        ...featurePlaces(rec.features),
+      ].filter(Boolean).join(' ')));
+      const areaMatches = referenceAreas.filter(area => matches([
+        area.name, area.created_by, ...featurePlaces(area.features),
+        ...(area.features || []).flatMap(feature => feature.genera || []),
+      ].filter(Boolean).join(' ')));
+
+      recQuickJumpResults.replaceChildren();
+      const addSection = (label, items, total) => {
+        if (!items.length) return;
+        const heading = document.createElement('div');
+        heading.className = 'quick-jump-section';
+        heading.textContent = total > items.length ? `${label} (${items.length} of ${total})` : label;
+        recQuickJumpResults.append(heading, ...items);
+      };
+
+      addSection('Recommendations', recMatches.slice(0, REC_QUICK_JUMP_LIMIT).map(rec => {
+        const place = featurePlaces(rec.features)[0];
+        const meta = [rec.suitability_label, formatHectares(rec.features), place].filter(Boolean).join(' · ');
+        return quickJumpResultButton('bi-geo-alt-fill', SUITABILITY_COLORS[rec.suitability], rec.name, meta,
+          () => openRecommendation(rec.id));
+      }), recMatches.length);
+
+      addSection('Approved areas', areaMatches.slice(0, REC_QUICK_JUMP_LIMIT).map(area => {
+        const place = featurePlaces(area.features)[0];
+        const meta = ['New recommendation', formatHectares(area.features), place].filter(Boolean).join(' · ');
+        return quickJumpResultButton('bi-plus-circle-fill', REFERENCE_COLOR, area.name, meta, () => {
+          const feature = largestFeature(area.features);
+          if (feature) startDraftFromReference(area, feature, true);
+        });
+      }), areaMatches.length);
+
+      if (!recQuickJumpResults.children.length) {
+        const empty = document.createElement('div');
+        empty.className = 'quick-jump-empty';
+        empty.textContent = recommendations.length || referenceAreas.length
+          ? 'No matching recommendations or approved areas'
+          : 'No recommendations or approved areas yet';
+        recQuickJumpResults.appendChild(empty);
+      }
+      recQuickJumpResults.hidden = false;
+      recQuickJumpInput.setAttribute('aria-expanded', 'true');
+    }
+
+    if (recQuickJumpInput && recQuickJumpResults) {
+      recQuickJumpInput.addEventListener('focus', () => renderRecQuickJump(recQuickJumpInput.value));
+      recQuickJumpInput.addEventListener('input', () => renderRecQuickJump(recQuickJumpInput.value));
+      // Up/Down move through the results, Enter picks, Esc closes.
+      const moveActive = (step) => {
+        const items = [...recQuickJumpResults.querySelectorAll('.quick-jump-result')];
+        if (!items.length) return;
+        const current = items.findIndex(item => item.classList.contains('is-active'));
+        const next = current < 0 ? (step > 0 ? 0 : items.length - 1) : (current + step + items.length) % items.length;
+        items.forEach((item, index) => item.classList.toggle('is-active', index === next));
+        items[next].scrollIntoView({ block: 'nearest' });
+      };
+      recQuickJumpInput.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+          closeRecQuickJump();
+        } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          if (recQuickJumpResults.hidden) renderRecQuickJump(recQuickJumpInput.value);
+          moveActive(event.key === 'ArrowDown' ? 1 : -1);
+        } else if (event.key === 'Enter') {
+          event.preventDefault();
+          const pick = recQuickJumpResults.querySelector('.quick-jump-result.is-active')
+            || recQuickJumpResults.querySelector('.quick-jump-result');
+          if (!recQuickJumpResults.hidden && pick) {
+            pick.click();
+            recQuickJumpInput.blur();
+          }
+        }
+      });
+      document.addEventListener('click', event => {
+        if (!event.target.closest('#recQuickJump')) closeRecQuickJump();
+      });
+    }
 
     // ---- Initial render ----
     renderReferenceAreas();

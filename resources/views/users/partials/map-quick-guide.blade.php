@@ -62,6 +62,7 @@
             'title' => 'Planting recommendations',
             'anchor' => 'recommendations',
             'steps' => [
+                '<i class="bi bi-search"></i> <strong>Search</strong> a recommendation, or an approved area to start one from.',
                 '<i class="bi bi-pentagon"></i> <strong>Draw area</strong>, or <i class="bi bi-hand-index"></i> <strong>Select area</strong> for an approved delineation.',
                 'Choose the <strong>suitability</strong> and <strong>genus</strong> (not needed if Not suitable).',
                 'Add advice and site notes if needed.',

@@ -21,6 +21,41 @@
         }
         body[data-page='recommendations'] #delineationToolbar {
             display: flex !important;
+            top: 64px; /* below the search box (#recQuickJump) */
+        }
+        body[data-page='recommendations'] .rec-draw-hint {
+            top: 112px;
+        }
+        /* Drawing or editing a saved area's boundary: no search, toolbar back on top. */
+        body.rec-quick-jump-off #recQuickJump {
+            display: none;
+        }
+        body.rec-quick-jump-off[data-page='recommendations'] #delineationToolbar {
+            top: 12px;
+        }
+        body.rec-quick-jump-off[data-page='recommendations'] .rec-draw-hint {
+            top: 58px;
+        }
+        .quick-jump-section {
+            padding: 7px 14px 5px;
+            border-bottom: 1px solid var(--bd-edf1ed, #edf1ed);
+            background: var(--bg-f5f7f6, #f5f7f6);
+            color: var(--fg-4c6b5d, #4c6b5d);
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+        }
+        .quick-jump-result.is-active {
+            background: var(--bg-f1f7f2, #f1f7f2);
+        }
+        @media (max-width: 780px) {
+            body[data-page='recommendations'] #delineationToolbar {
+                top: 60px;
+            }
+            body[data-page='recommendations'] .rec-draw-hint {
+                top: 106px;
+            }
         }
         .rec-list-empty {
             font-size: 12px;
@@ -348,6 +383,18 @@
       <div class="main">
         <div class="map-wrap">
           <div id="mainMap"></div>
+          {{-- Search saved recommendations and approved delineations (recommendation-scripts, renderRecQuickJump).
+               Hidden while drawing or editing a saved area's boundary (body.rec-quick-jump-off). --}}
+          <div class="map-quick-jump" id="recQuickJump">
+            <div class="quick-jump-field">
+              <i class="bi bi-search" aria-hidden="true"></i>
+              <input id="recQuickJumpInput" type="search" autocomplete="off"
+                aria-label="Search recommendations and approved areas by name, genus, suitability or place"
+                aria-controls="recQuickJumpResults" aria-expanded="false"
+                placeholder="Search recommendations or approved areas">
+            </div>
+            <div class="quick-jump-results" id="recQuickJumpResults" role="group" aria-label="Search results" hidden></div>
+          </div>
           <div class="delineation-toolbar active" id="delineationToolbar">
             <div class="draw-select-wrapper">
               <div class="draw-mode-group" role="group" aria-label="Area mode">
