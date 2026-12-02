@@ -48,8 +48,8 @@ class AdminController extends Controller
     {
         abort_unless(Auth::user()->isAdmin(), 403);
 
-        // Super admins run the system: their home is the console (super-admin.console).
-        if (Auth::user()->isSuperAdmin()) {
+        // Super admins run the system: their home is the console (super-admin.console), while that layer is on.
+        if (Auth::user()->actsAsSuperAdmin()) {
             return redirect()->route('super-admin.console');
         }
 
@@ -318,7 +318,7 @@ class AdminController extends Controller
             'models' => $models,
             // Activations, deactivations and deletions waiting for a super admin, per model.
             'modelRequests' => AdminActionRequest::pendingByTarget('ai_model', $models->modelKeys()),
-            'needsApproval' => ! Auth::user()->isSuperAdmin(),
+            'needsApproval' => ! Auth::user()->decidesAlone(),
             'availableModelCount' => $availableModelCount,
             'modelsWithAccuracy' => $modelsWithAccuracy,
             'inferenceReady' => $runtimeModelPath !== null || $usesRoboflow,
@@ -415,7 +415,7 @@ class AdminController extends Controller
 
         // A super admin's upload goes live at once; a regular admin's is stored inactive and its activation
         // waits for a super admin (AdminActions), like activating any other model.
-        $activateNow = Auth::user()->isSuperAdmin();
+        $activateNow = Auth::user()->decidesAlone();
         $model = null;
 
         try {
@@ -587,11 +587,13 @@ class AdminController extends Controller
 
         // Regular admins' decisions waiting for a super admin (AdminActions).
         $waitingApproval = AdminActionRequest::pending()->count();
-        if (! User::superAdmins()->exists()) {
+        if (! User::superAdminEnabled()) {
+            // Super admin layer off: admins decide alone, nothing waits for approval.
+        } elseif (! User::superAdmins()->exists()) {
             $items[] = ['tone' => 'danger', 'icon' => 'bi-shield-exclamation', 'title' => 'No super administrator',
                 'text' => 'Deletions, role changes and AI model changes by admins wait for one. Run php artisan users:make-super-admin <email> on the server.',
                 'url' => route('admin.approvals.index'), 'action' => 'Approvals'];
-        } elseif ($waitingApproval > 0 && Auth::user()->isSuperAdmin()) {
+        } elseif ($waitingApproval > 0 && Auth::user()->actsAsSuperAdmin()) {
             $items[] = ['tone' => 'warning', 'icon' => 'bi-shield-check', 'title' => $plural($waitingApproval, 'request').' waiting for your approval',
                 'text' => 'Admins asked to delete records, change roles or change AI models. Nothing happens until you decide.',
                 'url' => route('admin.approvals.index'), 'action' => 'Review'];
@@ -762,7 +764,7 @@ class AdminController extends Controller
             'newSignups' => $newSignups,
             'adminUsers' => $adminUsers,
             'superAdminUsers' => $superAdminUsers,
-            'isSuperAdmin' => Auth::user()->isSuperAdmin(),
+            'isSuperAdmin' => Auth::user()->decidesAlone(),
             // Deletions and role changes waiting for a super admin, per user on this page.
             'pendingUserRequests' => AdminActionRequest::pendingByTarget('user', $users->getCollection()->modelKeys()),
             'loggedInNowIds' => $loggedInNowIds,

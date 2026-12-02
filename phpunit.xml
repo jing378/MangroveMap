@@ -37,5 +37,7 @@
         <env name="ML_DRONE_EXTENT_MODEL" value="unet"/>
         <env name="ML_GENUS_MODEL" value="yolo"/>
         <env name="ROBOFLOW_API_KEY" value=""/>
+        <!-- Most admin tests cover the super admin layer; SuperAdminDisabledTest switches it off. -->
+        <env name="SUPER_ADMIN_ENABLED" value="true"/>
     </php>
 </phpunit>

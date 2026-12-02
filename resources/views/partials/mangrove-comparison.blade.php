@@ -34,7 +34,7 @@
             'class' => 'is-official',
         ] : null,
         $sat ? [
-            'label' => 'Satellite (previous data)',
+            'label' => 'Satellite data',
             'ha' => (float) $sat['latest_hectares'],
             'value' => $cmpExact($sat['latest_hectares']),
             'source' => 'Global Mangrove Watch, '.$sat['latest_year'],

@@ -25,7 +25,9 @@
         <div class="stat-card">
             <div class="stat-label">Admin Users</div>
             <div class="stat-value">{{ $adminUsers }}</div>
+            @if(config('admin.super_admin_enabled'))
             <div class="stat-change">{{ $superAdminUsers }} super {{ $superAdminUsers === 1 ? 'administrator' : 'administrators' }}</div>
+            @endif
         </div>
     </div>
 
@@ -101,6 +103,7 @@
             <select class="filter-select" aria-label="Filter by role">
                 <option value="">All Roles</option>
                 @foreach(\App\Models\User::ROLE_LABELS as $roleValue => $roleName)
+                @continue($roleValue === 'super_admin' && ! config('admin.super_admin_enabled'))
                 <option value="{{ $roleValue }}">{{ $roleName }}</option>
                 @endforeach
             </select>

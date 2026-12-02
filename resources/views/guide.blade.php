@@ -765,7 +765,7 @@
             @else
                 <li><strong>Mangroves mapped by year:</strong> the <i class="bi bi-graph-up"></i> button opens a year slider. Drag it or press play
                     to see the approved hectares for each year, and only the areas and drone uploads that had been added by then.
-                    Turn on <strong>Compare with previous data</strong> to see the satellite record (Global Mangrove Watch) in amber
+                    Turn on <strong>Compare with satellite data</strong> to see the satellite record (Global Mangrove Watch) in amber
                     beside them.</li>
             @endif
             <li><strong>On a phone:</strong> the side panel opens as a sheet at the bottom. Drag it up for more, or tap outside it to close it.</li>

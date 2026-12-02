@@ -84,13 +84,13 @@
                     <select id="modal-role" name="role" required>
                         @foreach (\App\Models\User::ROLE_LABELS as $roleValue => $roleName)
                         @if (in_array($roleValue, $assignableRoles, true) || $user->role === $roleValue)
-                        <option value="{{ $roleValue }}" @selected($currentRole === $roleValue) @disabled($roleLocked && $user->role !== $roleValue)>{{ $roleName }}</option>
+                        <option value="{{ $roleValue }}" @selected($currentRole === $roleValue) @disabled($roleLocked && $user->role !== $roleValue)>{{ $user::roleLabelFor($roleValue) }}</option>
                         @endif
                         @endforeach
                     </select>
                     @if ($roleLocked)
                     <small class="field-hint">You cannot change your own role.</small>
-                    @elseif (! auth()->user()->isSuperAdmin())
+                    @elseif (! auth()->user()->decidesAlone())
                     <small class="field-hint"><i class="bi bi-shield-lock"></i> A role change is sent to a super administrator for approval. Other changes save right away.</small>
                     @endif
                     <div id="modal-role-error" class="form-error error-message" style="display:none;"></div>

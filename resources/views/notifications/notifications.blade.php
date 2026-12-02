@@ -434,7 +434,7 @@ if ($currentUser && $currentUser->isAdmin()) {
                 @endif
             </div>
         </div>
-        <p class="notifications-description">{{ $currentUser?->isSuperAdmin()
+        <p class="notifications-description">{{ $currentUser?->actsAsSuperAdmin()
             ? 'Requests from administrators that need your approval. New ones are highlighted until you read them.'
             : ($currentUser?->isAdmin()
             ? 'Updates that need your attention in MangroveMap. New ones are highlighted until you read them.'

@@ -203,7 +203,7 @@ class MangroveComparisonTest extends TestCase
             ->assertSee(route('expert.map').'?compare=previous', false);
         // One line under Mangrove Area Over Time with the latest previous data (the fixture's 2025 total).
         $this->actingAs($resident)->get(route('dashboard'))
-            ->assertSee('Previous data (satellite, 2025):')
+            ->assertSee('Satellite data (2025):')
             ->assertSee('<strong>45 ha</strong>', false)
             // The Mangrove Area Over Time switch, with the province's previous data for its second scale.
             ->assertSee('id="trendPreviousToggle"', false)
@@ -252,7 +252,7 @@ class MangroveComparisonTest extends TestCase
             ->assertSee('id="mangroveHistoryFrom"', false)
             ->assertSee('window.showPreviousDataYear', false)
             ->assertSee('mangroveLayerClick', false) // amber pixels answer clicks that no delineation took
-            ->assertSee('Compare with previous data');
+            ->assertSee('Compare with satellite data');
     }
 
     public function test_changes_over_time_has_no_previous_data_without_the_satellite_file(): void

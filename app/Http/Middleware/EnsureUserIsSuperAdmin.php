@@ -10,6 +10,9 @@ class EnsureUserIsSuperAdmin
 {
     public function handle(Request $request, Closure $next)
     {
+        // The super admin pages are hidden while the super admin layer is off (config/admin.php).
+        abort_unless(config('admin.super_admin_enabled'), 404);
+
         $user = $request->user();
 
         if ($user?->isSuperAdmin()) {

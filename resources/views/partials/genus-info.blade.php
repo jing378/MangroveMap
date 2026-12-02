@@ -283,7 +283,9 @@
     --gv-on-accent: #06281a;
     position: fixed;
     inset: 0;
-    z-index: 2500;
+    /* Over the whole window it must sit above every fixed bar: the landing page's nav (9999), back-to-top
+       button (10000), page-progress bar (10001) and expanded map (3000) would otherwise cover its close button. */
+    z-index: 10050;
     display: flex;
     flex-direction: column;
     background: var(--gv-bg);

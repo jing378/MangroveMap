@@ -95,14 +95,14 @@
       {{-- "Compare with previous data" (map-timeline-scripts): the Global Mangrove Watch satellite record for the
            chosen year in amber under the areas, its hectares, and how much of the approved areas it also has. --}}
       <div class="mh-sat" id="mangroveHistorySat" hidden aria-live="polite">
-        <span class="mh-sat-figure"><i class="mh-swatch mh-swatch-sat"></i> Previous data <span id="mangroveHistorySatYear"></span>:
+        <span class="mh-sat-figure"><i class="mh-swatch mh-swatch-sat"></i> Satellite data <span id="mangroveHistorySatYear"></span>:
           <strong id="mangroveHistorySatArea">-</strong> ha</span>
         <span class="mh-sat-agree" id="mangroveHistorySatAgree"></span>
       </div>
       <div class="mh-legend">
         <span id="mangroveHistoryLegendText">The map shows the areas and drone uploads added up to this year.</span>
         <label class="mh-sat-toggle" id="mangroveHistorySatToggleWrap" title="Show the earlier satellite record of mangroves (Global Mangrove Watch) for the chosen year">
-          <input type="checkbox" id="mangroveHistorySatToggle"> Compare with previous data
+          <input type="checkbox" id="mangroveHistorySatToggle"> Compare with satellite data
         </label>
       </div>
     @endif
@@ -111,7 +111,7 @@
       <summary>{{ $satelliteHistory ? 'Table and source' : 'Table' }}</summary>
       <div class="mh-table-scroll">
         <table>
-          <thead><tr><th scope="col">Year</th><th scope="col">Hectares</th>@unless ($satelliteHistory)<th scope="col" id="mangroveHistorySatColumn" hidden>Previous data</th>@endunless</tr></thead>
+          <thead><tr><th scope="col">Year</th><th scope="col">Hectares</th>@unless ($satelliteHistory)<th scope="col" id="mangroveHistorySatColumn" hidden>Satellite data</th>@endunless</tr></thead>
           <tbody id="mangroveHistoryRows"></tbody>
         </table>
       </div>
@@ -122,7 +122,7 @@
         @else
           Hectares are the expert-approved areas in this system, the same figures as the dashboard's Mangrove Area Over Time chart.
           An area or drone upload counts from the year it was added. Pick a municipality to see only its figures.
-          <span id="mangroveHistorySatNote" hidden>Previous data: the satellite record of <a href="https://doi.org/10.5281/zenodo.21346456" target="_blank" rel="noopener">Global Mangrove Watch v4.1</a>
+          <span id="mangroveHistorySatNote" hidden>Satellite data: the satellite record of <a href="https://doi.org/10.5281/zenodo.21346456" target="_blank" rel="noopener">Global Mangrove Watch v4.1</a>
             (CC BY 4.0), about 30 m per pixel, so small stands are missed; years after its latest use the latest.</span>
         @endif
       </p>

@@ -77,7 +77,7 @@ class AdminActions
             return ['status' => 'error', 'message' => $blocker];
         }
 
-        if ($actor->isSuperAdmin()) {
+        if ($actor->decidesAlone()) {
             return $this->run($action, $target, $payload, $actor);
         }
 
@@ -190,14 +190,19 @@ class AdminActions
      */
     public static function canManageUser(User $actor, User $target): bool
     {
-        return $actor->isSuperAdmin() || ($actor->isAdmin() && (! $target->isAdmin() || $target->is($actor)));
+        return $actor->decidesAlone() || ($actor->isAdmin() && (! $target->isAdmin() || $target->is($actor)));
     }
 
     /** Roles the actor may give someone. */
     public static function assignableRoles(User $actor): array
     {
-        return $actor->isSuperAdmin()
-            ? array_keys(User::ROLE_LABELS)
+        if ($actor->isSuperAdmin() && User::superAdminEnabled()) {
+            return array_keys(User::ROLE_LABELS);
+        }
+
+        // While the super admin layer is off, any admin may give the admin role, but nobody the super admin one.
+        return $actor->decidesAlone()
+            ? [User::ROLE_RESIDENT, User::ROLE_EXPERT, User::ROLE_ADMIN]
             : [User::ROLE_RESIDENT, User::ROLE_EXPERT];
     }
 

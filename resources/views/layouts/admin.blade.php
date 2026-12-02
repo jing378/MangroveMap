@@ -705,7 +705,7 @@
             {{-- Goes to the user's own dashboard (reloads it when already there). --}}
             <a href="{{ auth()->user()->homeRoute() }}" class="logo" aria-label="MangroveMap, go to your dashboard" title="Go to your dashboard">
                 <div class="logo-mark"><img src="/icon-192.png" alt=""></div>
-                <span>MangroveMap{{ auth()->user()->isSuperAdmin() ? ' Super Admin' : (auth()->user()->isAdmin() ? ' Admin' : '') }}</span>
+                <span>MangroveMap{{ auth()->user()->actsAsSuperAdmin() ? ' Super Admin' : (auth()->user()->isAdmin() ? ' Admin' : '') }}</span>
             </a>
         </div>
 

@@ -1363,7 +1363,7 @@
                 {{-- Off by default: one line from 1985, previous data (satellite) then MangroveMap's own years. --}}
                 @if(!empty($trendValues) && !empty($previousDataTrend))
                     <label class="trend-previous-toggle" title="Continue the line back to {{ $previousDataTrend['years'][0] }} with the satellite record for {{ $previousDataTrend['province'] }}">
-                        <input type="checkbox" id="trendPreviousToggle"> Include previous data
+                        <input type="checkbox" id="trendPreviousToggle"> Include satellite data
                     </label>
                 @endif
                 @if(!empty($previousDataTrend))
@@ -1386,13 +1386,13 @@
                  in amber, then MangroveMap's own years in green. The note explains the drop where it turns green. --}}
             @if(!empty($previousDataTrend) && empty($trendValues))
                 <p class="chart-note trend-previous-explain">
-                    <span class="trend-key trend-key-previous" aria-hidden="true"></span> Previous data (satellite, about 30 m), {{ $previousDataTrend['province'] }}.
+                    <span class="trend-key trend-key-previous" aria-hidden="true"></span> Satellite data (about 30 m), {{ $previousDataTrend['province'] }}.
                     No MangroveMap areas are approved yet; they will continue this line in green.
                     <span class="trend-previous-note"><a href="{{ $mapRoute }}?compare=previous">Compare on the map <i class="bi bi-arrow-right" aria-hidden="true"></i></a></span>
                 </p>
             @elseif(!empty($previousDataTrend))
                 <p class="chart-note trend-previous-explain" id="trendPreviousExplain" hidden>
-                    <span class="trend-key trend-key-previous" aria-hidden="true"></span> Previous data (satellite, about 30 m), {{ $previousDataTrend['province'] }}
+                    <span class="trend-key trend-key-previous" aria-hidden="true"></span> Satellite data (about 30 m), {{ $previousDataTrend['province'] }}
                     · <span class="trend-key trend-key-own" aria-hidden="true"></span> MangroveMap.
                     The drop after {{ end($previousDataTrend['years']) }} is a change of method, not mangrove loss: MangroveMap counts only the areas surveyed so far.
                     <span class="trend-previous-note"><a href="{{ $mapRoute }}?compare=previous">Compare on the map <i class="bi bi-arrow-right" aria-hidden="true"></i></a></span>
@@ -1400,7 +1400,7 @@
             @endif
             @if(!empty($comparison['satellite']) && !empty($trendValues))
                 <p class="chart-note trend-previous-note" id="trendPreviousNote">
-                    Previous data (satellite, {{ $comparison['satellite']['latest_year'] }}):
+                    Satellite data ({{ $comparison['satellite']['latest_year'] }}):
                     <strong>{{ rtrim(rtrim(number_format($comparison['satellite']['latest_hectares'], 2), '0'), '.') }} ha</strong>
                     · <a href="{{ $mapRoute }}?compare=previous">Compare on the map <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
                 </p>
@@ -1929,7 +1929,7 @@
                         legend: { display: false },
                         tooltip: {
                             callbacks: {
-                                label: item => `${isOwn(item.chart, item.dataIndex) ? 'MangroveMap' : 'Previous data (satellite)'}: ${formatHa(item.raw)} ha`,
+                                label: item => `${isOwn(item.chart, item.dataIndex) ? 'MangroveMap' : 'Satellite data'}: ${formatHa(item.raw)} ha`,
                             },
                         },
                     },

@@ -85,7 +85,8 @@ class AdminActionRequest extends Model
      */
     public static function pendingByTarget(string $targetType, array $targetIds)
     {
-        if ($targetIds === []) {
+        // No 'Awaiting approval' pills while the super admin layer is off: admins act directly then.
+        if ($targetIds === [] || ! config('admin.super_admin_enabled')) {
             return collect();
         }
 

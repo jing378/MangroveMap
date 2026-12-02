@@ -400,7 +400,7 @@
                    1985 (annual-observations' previousData), so the area can be compared with what came before. --}}
               <div class="timeline-previous" id="timelinePrevious" hidden>
                 <div class="div"></div>
-                <div class="sec">Previous data and now</div>
+                <div class="sec">Satellite data and now</div>
                 <p class="timeline-history-caption" id="timelinePreviousCaption"></p>
                 {{-- One timeline, two series kept apart: previous data (satellite, up to its latest year) in amber, then
                      MangroveMap's own figure for the area (from the year it was added) in green, with a break between.
@@ -436,20 +436,20 @@
                 <input type="range" class="timeline-previous-range" id="timelinePreviousRange" min="0" max="0" step="1" value="0" aria-label="Year">
                 <div class="timeline-previous-axis" aria-hidden="true"><span id="timelinePreviousFirst"></span><span id="timelinePreviousLast"></span></div>
                 <div class="timeline-previous-legend" aria-hidden="true">
-                  <span><i class="timeline-swatch timeline-swatch-previous"></i> Previous data (satellite, ~30 m)</span>
+                  <span><i class="timeline-swatch timeline-swatch-previous"></i> Satellite data (~30 m)</span>
                   <span><i class="timeline-swatch timeline-swatch-mapped"></i> MangroveMap (surveyed)</span>
                 </div>
                 <details class="timeline-previous-table">
                   <summary>Year by year</summary>
                   <div class="timeline-previous-scroll">
                     <table>
-                      <thead><tr><th scope="col">Year</th><th scope="col">Previous data (ha)</th><th scope="col">MangroveMap (ha)</th></tr></thead>
+                      <thead><tr><th scope="col">Year</th><th scope="col">Satellite data (ha)</th><th scope="col">MangroveMap (ha)</th></tr></thead>
                       <tbody id="timelinePreviousRows"></tbody>
                     </table>
                   </div>
                 </details>
                 <button type="button" class="timeline-previous-btn" id="timelinePreviousShow">
-                  <i class="bi bi-layers"></i> Compare with previous data on the map
+                  <i class="bi bi-layers"></i> Compare with satellite data on the map
                 </button>
                 <p class="timeline-previous-source" id="timelinePreviousSource"></p>
               </div>

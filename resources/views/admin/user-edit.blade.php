@@ -43,11 +43,11 @@
                     <select id="role" name="role" required>
                         @foreach (\App\Models\User::ROLE_LABELS as $roleValue => $roleName)
                         @if (in_array($roleValue, \App\Services\AdminActions::assignableRoles(auth()->user()), true) || $user->role === $roleValue)
-                        <option value="{{ $roleValue }}" @selected(old('role', $user->role) === $roleValue)>{{ $roleName }}</option>
+                        <option value="{{ $roleValue }}" @selected(old('role', $user->role) === $roleValue)>{{ $user::roleLabelFor($roleValue) }}</option>
                         @endif
                         @endforeach
                     </select>
-                    @unless (auth()->user()->isSuperAdmin())
+                    @unless (auth()->user()->decidesAlone())
                     <small>A role change is sent to a super administrator for approval.</small>
                     @endunless
                 </div>

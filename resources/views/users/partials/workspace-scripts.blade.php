@@ -3937,7 +3937,7 @@
       previousTimeline.index = next;
       const row = rows[next];
       const parts = [];
-      if (row.previous !== null) parts.push(`previous data ${formatPreviousHa(row.previous)} ha`);
+      if (row.previous !== null) parts.push(`satellite data ${formatPreviousHa(row.previous)} ha`);
       if (row.mapped !== null) parts.push(`MangroveMap ${formatPreviousHa(row.mapped)} ha${row.pending ? ' (awaiting review)' : ''}`);
       document.getElementById('timelinePreviousYear').textContent = row.year;
       document.getElementById('timelinePreviousHa').textContent = parts.join(' · ') || 'no record';
@@ -4104,7 +4104,7 @@
         breakLine.setAttribute('x2', breakX);
       }
       previousTimeline.points = rows.map((row, index) => [xAt(index), yAt(row.mapped ?? row.previous ?? 0)]);
-      document.getElementById('timelinePreviousChart').title = peak > 0 ? `Previous data, most: ${format(peak)} ha (${peakYear})` : '';
+      document.getElementById('timelinePreviousChart').title = peak > 0 ? `Satellite data, most: ${format(peak)} ha (${peakYear})` : '';
       document.getElementById('timelinePreviousFirst').textContent = rows[0].year;
       document.getElementById('timelinePreviousLast').textContent = rows[rows.length - 1].year;
       document.getElementById('timelinePreviousRange').max = rows.length - 1;
@@ -4129,7 +4129,7 @@
       link.target = '_blank';
       link.rel = 'noopener';
       link.textContent = previous.source || 'Global Mangrove Watch';
-      source.replaceChildren('Previous data: satellite record of ', link, `${previous.license ? ` (${previous.license})` : ''}, about 30 m per pixel, inside this area's current boundary (${format(areaHa)} ha). MangroveMap: the surveyed boundary and expert observations.`);
+      source.replaceChildren('Satellite data: the record of ', link, `${previous.license ? ` (${previous.license})` : ''}, about 30 m per pixel, inside this area's current boundary (${format(areaHa)} ha). MangroveMap: the surveyed boundary and expert observations.`);
 
       // Turns on the year card's "Compare with previous data" (map-timeline-scripts), where the map has it.
       const showButton = document.getElementById('timelinePreviousShow');

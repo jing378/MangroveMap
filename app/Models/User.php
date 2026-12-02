@@ -330,6 +330,11 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public static function roleLabelFor(?string $role): string
     {
+        // While the super admin layer is off, super admins are shown as plain administrators.
+        if ($role === self::ROLE_SUPER_ADMIN && ! self::superAdminEnabled()) {
+            return self::ROLE_LABELS[self::ROLE_ADMIN];
+        }
+
         return self::ROLE_LABELS[$role] ?? self::ROLE_LABELS[self::ROLE_RESIDENT];
     }
 
@@ -450,6 +455,27 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->role === self::ROLE_SUPER_ADMIN;
     }
 
+    /** Whether the super admin layer (console, System Status, Approvals) is switched on (config/admin.php). */
+    public static function superAdminEnabled(): bool
+    {
+        return (bool) config('admin.super_admin_enabled', false);
+    }
+
+    /** A super admin while the super admin layer is on: gets the console and decides approvals. */
+    public function actsAsSuperAdmin(): bool
+    {
+        return self::superAdminEnabled() && $this->isSuperAdmin();
+    }
+
+    /**
+     * Whether this account's admin decisions run at once: super admins always, and every admin while the
+     * super admin layer is off (nothing waits for approval then).
+     */
+    public function decidesAlone(): bool
+    {
+        return $this->isSuperAdmin() || ($this->isAdmin() && ! self::superAdminEnabled());
+    }
+
     public function scopeAdmins($query)
     {
         return $query->whereIn('role', self::ADMIN_ROLES);
@@ -469,6 +495,10 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public static function workAlertRecipients()
     {
+        if (! self::superAdminEnabled()) {
+            return self::admins()->get();
+        }
+
         $admins = self::query()->where('role', self::ROLE_ADMIN)->get();
 
         return $admins->isNotEmpty() ? $admins : self::superAdmins()->get();
@@ -492,7 +522,7 @@ class User extends Authenticatable implements MustVerifyEmail
     public function homeRoute(): string
     {
         return match ($this->role) {
-            'super_admin' => route('super-admin.console'),
+            'super_admin' => self::superAdminEnabled() ? route('super-admin.console') : route('admin.dashboard'),
             'admin' => route('admin.dashboard'),
             'expert' => route('expert.dashboard'),
             default => route('dashboard'),

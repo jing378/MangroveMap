@@ -1,7 +1,8 @@
 <aside class="sidebar">
     {{-- Links scroll here; the footer below (install, version, profile, logout) always stays in view. --}}
     <div class="sidebar-nav">
-    @if(auth()->user()->isSuperAdmin())
+    @if(auth()->user()->actsAsSuperAdmin())
+    {{-- Only while the super admin layer is on (config/admin.php, SUPER_ADMIN_ENABLED). --}}
     {{-- Super admins run the system: approvals, health and the admin team first, then the pages they manage. --}}
     <div class="sidebar-section">
         <div class="sidebar-title">System</div>
@@ -102,7 +103,8 @@
             <span>Feedback</span>
         </a>
 
-        {{-- This admin's own decisions waiting for a super admin. --}}
+        {{-- This admin's own decisions waiting for a super admin (hidden while the super admin layer is off). --}}
+        @if(config('admin.super_admin_enabled'))
         @php($pendingApprovalCount = \App\Models\AdminActionRequest::pending()->where('requested_by', auth()->id())->count())
         <a href="{{ route('admin.approvals.index') }}" class="sidebar-item {{ request()->routeIs('admin.approvals.*') ? 'active' : '' }} {{ $pendingApprovalCount > 0 ? 'has-unread' : '' }}">
             <span class="sidebar-notification-icon">
@@ -113,6 +115,7 @@
             </span>
             <span>Approvals</span>
         </a>
+        @endif
     </div>
     @endif
 

@@ -237,7 +237,7 @@
         L.popup({ maxWidth: 260 })
           .setLatLng(event.latlng)
           .setContent(`<div style="font-family: Manrope, sans-serif; font-size: 12.5px; line-height: 1.45;">
-            <div style="font-weight: 800; font-size: 13px;">Previous data · ${satellite.years[shownIndex]}</div>
+            <div style="font-weight: 800; font-size: 13px;">Satellite data · ${satellite.years[shownIndex]}</div>
             <div>Mangrove (satellite pixel, about ${sideM} m)</div>
             ${place ? `<div>Municipality: ${escapeText(place.name)}</div>` : ''}
             <div style="margin-top: 4px;">${allYears
@@ -259,17 +259,17 @@
         el('mangroveHistoryLegendText').textContent = !show
           ? 'The map shows the areas and drone uploads added up to this year.'
           : timelinePastSatellite()
-            ? `Previous data ends in ${lastSatelliteYear()}: this year the map shows only MangroveMap's areas.`
+            ? `Satellite data ends in ${lastSatelliteYear()}: this year the map shows only MangroveMap's areas.`
             : past
-              ? `Amber: the latest previous data (${lastSatelliteYear()}). Green: MangroveMap now. Different methods, kept apart.`
-              : 'Amber line and pixels: previous data (satellite). Green: MangroveMap. Different methods, kept apart.';
+              ? `Amber: the latest satellite data (${lastSatelliteYear()}). Green: MangroveMap now. Different methods, kept apart.`
+              : 'Amber line and pixels: satellite data. Green: MangroveMap. Different methods, kept apart.';
         if (!show) return;
         const index = satelliteIndex(previousDataYear());
         el('mangroveHistorySatYear').textContent = past ? `${satellite.years[index]} (latest)` : satellite.years[index];
         el('mangroveHistorySatArea').textContent = formatHa(satelliteHectares(index));
         const share = place ? satelliteAgreement?.places?.[place] : satelliteAgreement?.total;
         el('mangroveHistorySatAgree').textContent = typeof share === 'number'
-          ? `${Math.round(share * 1000) / 10}% of MangroveMap areas also in previous data`
+          ? `${Math.round(share * 1000) / 10}% of MangroveMap areas also in satellite data`
           : '';
       }
 
@@ -294,7 +294,7 @@
           satelliteOn = false;
           satToggle.checked = false;
           satToggle.disabled = true;
-          el('mangroveHistorySatToggleWrap').title = 'The previous data is not available.';
+          el('mangroveHistorySatToggleWrap').title = 'The satellite data is not available.';
           render();
         });
       }
@@ -658,7 +658,7 @@
         if (dragging) setYear(index);
         const previousTip = previousValue(index);
         tipEl.textContent = `${years[index]}: ${ownValue(index) === null ? '' : `${formatHa(values[index])} ha MangroveMap`}`
-          + (previousTip === null ? '' : `${ownValue(index) === null ? '' : ' · '}previous data ${formatHa(previousTip)} ha`);
+          + (previousTip === null ? '' : `${ownValue(index) === null ? '' : ' · '}satellite data ${formatHa(previousTip)} ha`);
         tipEl.style.left = `${Math.max(12, Math.min(88, index / Math.max(1, years.length - 1) * 100))}%`;
         tipEl.hidden = false;
       });

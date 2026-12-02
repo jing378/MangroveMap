@@ -13,7 +13,7 @@
     // The year card: satellite extent when that data is switched on, else this system's own records.
     $yearSliderStep = config('map.mangrove_history.enabled')
         ? '<i class="bi bi-graph-up"></i> See <strong>mangrove extent by year</strong> since 1985.'
-        : '<i class="bi bi-graph-up"></i> <strong>Year slider</strong>: what was mapped by each year. Turn on <strong>Compare with previous data</strong> for the satellite record.';
+        : '<i class="bi bi-graph-up"></i> <strong>Year slider</strong>: what was mapped by each year. Turn on <strong>Compare with satellite data</strong> for the satellite record.';
     // The map-controls refresh button (workspace-map): Map and Delineate only.
     $refreshStep = '<i class="bi bi-arrow-repeat"></i> <strong>Refresh</strong> for the latest areas. New ones also appear by themselves.';
     $guides = [

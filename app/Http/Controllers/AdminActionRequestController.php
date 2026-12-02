@@ -18,6 +18,8 @@ class AdminActionRequestController extends Controller
 {
     public function index(Request $request)
     {
+        // Approvals are hidden while the super admin layer is off (config/admin.php).
+        abort_unless(User::superAdminEnabled(), 404);
         $viewer = $request->user();
         abort_unless($viewer->isAdmin(), 403);
         $viewer->markAlertsRead('approval_request', 'approval_decided');

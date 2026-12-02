@@ -109,7 +109,7 @@ class MapLayerController extends Controller
         $data['approvalRequests'] = $tab === 'imagery'
             ? AdminActionRequest::pendingByTarget('drone_layer', $data['layers']->getCollection()->modelKeys())
             : AdminActionRequest::pendingByTarget('delineation', $data['delineations']->getCollection()->modelKeys());
-        $data['needsApproval'] = ! Auth::user()->isSuperAdmin();
+        $data['needsApproval'] = ! Auth::user()->decidesAlone();
 
         return view('admin.map-layers', $data);
     }
