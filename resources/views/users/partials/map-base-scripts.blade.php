@@ -575,6 +575,171 @@
         .on(locateBtn, 'click', showMyLocation);
     }
 
+    // Mangrove View = satellite imagery + where the satellite record (Global Mangrove Watch, ~30 m) saw
+    // mangroves in its latest year, in lime (apart from the approved areas' green and the pending amber), at the
+    // zoom a drone sees from 400 ft. Same file as the year card's "Compare with previous data"
+    // (map.mangrove-history), loaded on first use; shown only while this basemap is chosen, with a small legend.
+    const mangroveExtent = (() => {
+      const EXTENT_URL = @json(route('map.mangrove-history'));
+      const EXTENT_COLOR = '#a3e635';
+      let data = null;
+      let loading = null;
+      let layer = null;
+      let legend = null;
+
+      function decode(payload) {
+        const bytes = Uint8Array.from(atob(payload.runs), ch => ch.charCodeAt(0));
+        const view = new DataView(bytes.buffer);
+        const bit = payload.years.length - 1; // latest year
+        const rows = new Map(); // row → [[col, len], ...] of runs that were mangrove that year
+        for (let at = 0; at + 16 <= bytes.length; at += 16) {
+          const set = bit < 32 ? (view.getUint32(at + 8, true) >>> bit) & 1 : (view.getUint32(at + 12, true) >>> (bit - 32)) & 1;
+          if (!set) continue;
+          const row = view.getUint16(at, true);
+          if (!rows.has(row)) rows.set(row, []);
+          rows.get(row).push([view.getUint16(at + 2, true), view.getUint16(at + 4, true)]);
+        }
+        return { grid: payload.grid, rows, year: payload.years[bit], hectares: payload.total_ha[bit], source: payload.source };
+      }
+
+      // Centre of the satellite mangrove pixel nearest to a point (null when none within maxKm), so the 400-ft zoom
+      // lands on mangroves instead of a town or a hillside.
+      function nearestMangrove(latlng, maxKm = 40) {
+        const { grid, rows } = data;
+        const kmPerDegLat = 110.574;
+        const kmPerDegLng = 111.320 * Math.cos(latlng.lat * Math.PI / 180);
+        let best = null;
+        let bestKm2 = maxKm * maxKm;
+        for (const [row, runs] of rows) {
+          const lat = grid.north - (row + 0.5) * grid.pixel;
+          const dy = (lat - latlng.lat) * kmPerDegLat;
+          if (dy * dy >= bestKm2) continue;
+          const col = (latlng.lng - grid.west) / grid.pixel - 0.5; // column under the point
+          for (const [start, len] of runs) {
+            const nearestCol = Math.max(start, Math.min(start + len - 1, Math.round(col)));
+            const lng = grid.west + (nearestCol + 0.5) * grid.pixel;
+            const dx = (lng - latlng.lng) * kmPerDegLng;
+            const km2 = dx * dx + dy * dy;
+            if (km2 < bestKm2) {
+              bestKm2 = km2;
+              best = L.latLng(lat, lng);
+            }
+          }
+        }
+        return best;
+      }
+
+      // The drone's 400-ft view, over the nearest mangroves when there are any nearby (else where the map is).
+      function flyTo400Ft() {
+        const center = mainMap.getCenter();
+        const target = (data && nearestMangrove(center)) || center;
+        mainMap.flyTo(target, zoomForViewHeightFt(MANGROVE_VIEW_HEIGHT_FT, target.lat), { duration: 0.9 });
+      }
+
+      function makeLayer() {
+        if (!mainMap.getPane('mangroveViewExtent')) {
+          const pane = mainMap.createPane('mangroveViewExtent');
+          pane.style.zIndex = 385; // above the basemap and drone imagery, below the drawn areas
+          pane.style.pointerEvents = 'none';
+        }
+        const ExtentLayer = L.GridLayer.extend({
+          createTile(coords) {
+            const tile = document.createElement('canvas');
+            const size = this.getTileSize();
+            tile.width = size.x;
+            tile.height = size.y;
+            const { grid, rows } = data;
+            const ctx = tile.getContext('2d');
+            ctx.fillStyle = EXTENT_COLOR;
+            const z = coords.z;
+            const origin = coords.scaleBy(size);
+            const nw = mainMap.unproject(origin, z);
+            const se = mainMap.unproject(origin.add(size), z);
+            const rowMin = Math.max(0, Math.floor((grid.north - nw.lat) / grid.pixel) - 1);
+            const rowMax = Math.min(grid.height - 1, Math.ceil((grid.north - se.lat) / grid.pixel) + 1);
+            const colMin = Math.floor((nw.lng - grid.west) / grid.pixel) - 1;
+            const colMax = Math.ceil((se.lng - grid.west) / grid.pixel) + 1;
+            const xOf = lng => mainMap.project([0, lng], z).x - origin.x;
+            const yOf = lat => mainMap.project([lat, 0], z).y - origin.y;
+            for (let row = rowMin; row <= rowMax; row++) {
+              const runs = rows.get(row);
+              if (!runs) continue;
+              const top = yOf(grid.north - row * grid.pixel);
+              const height = Math.max(1, yOf(grid.north - (row + 1) * grid.pixel) - top);
+              for (const [col, len] of runs) {
+                if (col > colMax || col + len < colMin) continue;
+                const left = xOf(grid.west + col * grid.pixel);
+                ctx.fillRect(left, top, Math.max(1, xOf(grid.west + (col + len) * grid.pixel) - left), height);
+              }
+            }
+            return tile;
+          },
+        });
+        return new ExtentLayer({ pane: 'mangroveViewExtent', opacity: 0.55, maxZoom: MAP_MAX_ZOOM });
+      }
+
+      function makeLegend() {
+        const style = document.createElement('style');
+        style.textContent = `
+          .mangrove-view-legend { display: flex; align-items: flex-start; gap: 8px; max-width: 250px; padding: 8px 11px;
+            border-radius: 10px; background: var(--bg-ffffff, #ffffff); color: var(--fg-1a2e1a, #1a2e1a);
+            font: 600 11.5px/1.4 'Manrope', sans-serif; box-shadow: 0 4px 14px rgba(15, 40, 25, .18); }
+          .mangrove-view-legend .swatch { flex: none; width: 14px; height: 14px; margin-top: 1px; border-radius: 3px;
+            background: ${EXTENT_COLOR}; opacity: .85; border: 1px solid rgba(0, 0, 0, .25); }
+          .mangrove-view-legend strong { display: block; font-weight: 800; }
+          .mangrove-view-legend small { display: block; font-weight: 500; opacity: .75; }
+          @media (max-width: 720px) { .mangrove-view-legend { max-width: 190px; font-size: 11px; } }`;
+        document.head.appendChild(style);
+        const control = L.control({ position: 'bottomright' });
+        control.onAdd = () => {
+          const box = L.DomUtil.create('div', 'mangrove-view-legend');
+          box.setAttribute('role', 'note');
+          L.DomEvent.disableClickPropagation(box);
+          return box;
+        };
+        return control;
+      }
+
+      function fillLegend() {
+        const box = legend?.getContainer();
+        if (!box) return;
+        box.innerHTML = data
+          ? `<span class="swatch" aria-hidden="true"></span><span><strong>Mangroves seen by satellite (${data.year})</strong>`
+            + `${Number(data.hectares).toLocaleString('en-US', { maximumFractionDigits: 0 })} ha in Southern Leyte`
+            + `<small>Global Mangrove Watch, ~30 m pixels</small></span>`
+          : `<span class="swatch" aria-hidden="true"></span><span><strong>Loading mangrove extent…</strong></span>`;
+      }
+
+      function show() {
+        legend ??= makeLegend();
+        if (!legend.getContainer()?.isConnected) legend.addTo(mainMap);
+        fillLegend();
+        loading ??= fetch(EXTENT_URL, { headers: { Accept: 'application/json' } })
+          .then(response => response.ok ? response.json() : Promise.reject(new Error(String(response.status))))
+          .then(payload => { data = decode(payload); });
+        loading.then(() => {
+          if (curBase !== mangroveL) return; // switched away while it loaded
+          fillLegend();
+          layer ??= makeLayer();
+          if (!mainMap.hasLayer(layer)) layer.addTo(mainMap);
+          flyTo400Ft();
+        }).catch(error => {
+          loading = null; // try again next time
+          console.error('Unable to load the mangrove extent.', error);
+          const box = legend?.getContainer();
+          if (box && curBase === mangroveL) box.innerHTML = '<span><strong>Mangrove extent unavailable right now.</strong></span>';
+          if (curBase === mangroveL) flyTo400Ft(); // still the 400-ft view, where the map is
+        });
+      }
+
+      function hide() {
+        if (layer && mainMap.hasLayer(layer)) mainMap.removeLayer(layer);
+        legend?.remove();
+      }
+
+      return { show, hide };
+    })();
+
     window.setBase = (t, btn) => {
       document.querySelectorAll('.layer-btn, .layer-option').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
@@ -583,10 +748,9 @@
       mainMap.removeLayer(curBase);
       curBase = baseLayers[t] || satL;
       mainMap.addLayer(curBase);
-      if (t === 'mangrove') {
-        const targetZoom = zoomForViewHeightFt(MANGROVE_VIEW_HEIGHT_FT, mainMap.getCenter().lat);
-        mainMap.flyTo(mainMap.getCenter(), targetZoom, { duration: 0.7 });
-      }
+      // The Mangrove View flies to the nearest mangroves once their extent is loaded (mangroveExtent.show).
+      if (curBase === mangroveL) mangroveExtent.show();
+      else mangroveExtent.hide();
     };
 
     window.toggleLayerMenu = () => {

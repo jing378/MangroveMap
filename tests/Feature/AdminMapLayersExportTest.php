@@ -7,6 +7,7 @@ use App\Models\DroneImageryLayer;
 use App\Models\Feedback;
 use App\Models\TileSource;
 use App\Models\User;
+use App\Support\CsvCell;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -32,6 +33,28 @@ class AdminMapLayersExportTest extends TestCase
             'is_approved' => false,
             'is_rejected' => false,
         ], $attributes));
+    }
+
+    public function test_csv_export_neutralises_spreadsheet_formulas_in_user_text(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $owner = User::factory()->create(['role' => 'end_user', 'name' => '@SUM(1+1)']);
+        $this->delineation($owner, ['name' => '=HYPERLINK("http://evil.test","Click")', 'is_approved' => true, 'approved_at' => now()]);
+
+        $csv = $this->actingAs($admin)->get(route('admin.map-layers.export', ['status' => 'published']))->streamedContent();
+
+        $this->assertStringContainsString('"\'=HYPERLINK(""http://evil.test"",""Click"")"', $csv);
+        $this->assertStringContainsString("'@SUM(1+1)", $csv);
+        $this->assertStringNotContainsString(',=HYPERLINK', $csv);
+    }
+
+    public function test_csv_cell_leaves_numbers_and_plain_text_alone(): void
+    {
+        $this->assertSame(-1.5, CsvCell::safe(-1.5));
+        $this->assertSame('-1.5', CsvCell::safe('-1.5'));
+        $this->assertSame('Maasin City', CsvCell::safe('Maasin City'));
+        $this->assertSame("'-cmd", CsvCell::safe('-cmd'));
+        $this->assertNull(CsvCell::safe(null));
     }
 
     public function test_old_datasets_url_redirects_to_map_layers_and_only_admins_export(): void

@@ -10,7 +10,7 @@
     <button class="layer-option" onclick="setBase('osm', this)">Street</button>
     <button class="layer-option" onclick="setBase('topo', this)">Topo</button>
     <button class="layer-option" onclick="setBase('mangrove', this)"
-      title="High-resolution view for identifying mangrove areas">Mangrove 400-ft View</button>
+      title="Satellite imagery with the mangroves satellites detected (Global Mangrove Watch), zoomed in on the nearest ones">Mangrove View</button>
   </div>
   {{-- No map button: the sidebar's Drone Upload tab is the entry point. The panel still opens from the
        progress chip below and from "View on map" (?drone=upload) on the Drone Upload page. --}}

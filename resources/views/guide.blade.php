@@ -739,8 +739,10 @@
         <ul>
             <li><strong>Pan and zoom:</strong> drag to move, scroll or pinch to zoom.</li>
             <li><strong>Base map:</strong> the map opens on <em>Satellite</em>, which is best for seeing the mangrove canopy. The
-                <i class="bi bi-layers-fill"></i> layer button switches to <em>Street</em>, <em>Topo</em>, or the sharper
-                <em>Mangrove 400-ft View</em>.</li>
+                <i class="bi bi-layers-fill"></i> layer button switches to <em>Street</em>, <em>Topo</em>, or the
+                <em>Mangrove View</em>: satellite imagery with the mangroves that satellites detected (Global Mangrove
+                Watch, latest year) shaded in lime, zoomed in on the nearest ones at about the detail a drone sees from 400 ft.
+                Use it to find mangroves to draw or fly.</li>
             <li><strong>Search:</strong> type a name, genus, or status in the search box at the top of the map to jump to an area.</li>
         </ul>
 

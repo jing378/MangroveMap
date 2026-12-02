@@ -11,6 +11,7 @@ use App\Models\UserActivity;
 use App\Services\AdminActions;
 use App\Services\ApprovedCoverageStats;
 use App\Services\DelineationObservationRecorder;
+use App\Support\CsvCell;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -357,7 +358,7 @@ class MapLayerController extends Controller
             ->chunk(200, function ($delineations) use ($out) {
                 foreach ($delineations as $delineation) {
                     $facts = self::delineationFacts($delineation);
-                    fputcsv($out, [
+                    fputcsv($out, CsvCell::row([
                         $delineation->id,
                         $delineation->name,
                         self::delineationStatus($delineation)[0],
@@ -373,7 +374,7 @@ class MapLayerController extends Controller
                         $delineation->approved_at?->toDateTimeString(),
                         $delineation->approvedBy?->name,
                         $delineation->reassesses_delineation_id,
-                    ]);
+                    ]));
                 }
             });
     }
@@ -388,7 +389,7 @@ class MapLayerController extends Controller
             ->latest()->orderByDesc('id')
             ->chunk(200, function ($layers) use ($out) {
                 foreach ($layers as $layer) {
-                    fputcsv($out, [
+                    fputcsv($out, CsvCell::row([
                         $layer->id,
                         $layer->name,
                         DroneImageryLayer::STAGES[$layer->stage()],
@@ -403,7 +404,7 @@ class MapLayerController extends Controller
                         $layer->classification_stats['canopy_count'] ?? null,
                         $layer->created_at?->toDateTimeString(),
                         $layer->processed_at?->toDateTimeString(),
-                    ]);
+                    ]));
                 }
             });
     }

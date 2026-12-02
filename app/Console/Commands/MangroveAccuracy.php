@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Services\ExtentAccuracyReport;
 use App\Services\MangroveComparison;
 use App\Services\SatelliteMangroveGrid;
+use App\Support\CsvCell;
 use App\Support\ExtentOverlap;
 use Illuminate\Console\Command;
 
@@ -211,7 +212,7 @@ class MangroveAccuracy extends Command
         $handle = fopen('php://temp', 'r+');
         fputcsv($handle, $columns);
         foreach ($cases as $case) {
-            fputcsv($handle, array_map(fn (string $column) => is_bool($case[$column]) ? ($case[$column] ? 'yes' : 'no') : $case[$column], $columns));
+            fputcsv($handle, CsvCell::row(array_map(fn (string $column) => is_bool($case[$column]) ? ($case[$column] ? 'yes' : 'no') : $case[$column], $columns)));
         }
         rewind($handle);
         $this->writeFile($path, (string) stream_get_contents($handle));

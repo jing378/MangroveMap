@@ -1799,8 +1799,10 @@
             // As a spreadsheet (opens in Excel or Google Sheets): municipality totals, then each area.
             csvButton.addEventListener('click', () => {
                 const cell = value => {
-                    const text = String(value ?? '');
-                    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+                    let text = String(value ?? '');
+                    // CSV formula injection: text starting with = + - @ tab/CR could run as a spreadsheet formula
+                    if (/^[=+\-@\t\r]/.test(text) && !/^-?\d+(\.\d+)?$/.test(text)) text = `'${text}`;
+                    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
                 };
                 const lines = [
                     ['Municipality', 'Approved areas', 'Mangrove area (ha)', 'Mangrove types found (areas)', 'Mappers', 'Last approved'],

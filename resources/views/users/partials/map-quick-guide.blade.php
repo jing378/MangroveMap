@@ -9,7 +9,7 @@
     // Keep each step to one short line that names the real button (with its icon), so it can be followed on the map.
     $searchStep = '<i class="bi bi-search"></i> <strong>Search</strong> a name, genus or status to jump to an area.';
     $detailsStep = '<strong>Click a shape</strong> for its details. Tap a <strong>genus</strong> to see what it looks like.';
-    $layersStep = '<i class="bi bi-layers-fill"></i> <strong>Layers</strong>: Satellite, Street, Topo or <strong>Mangrove 400-ft View</strong>.';
+    $layersStep = '<i class="bi bi-layers-fill"></i> <strong>Layers</strong>: Satellite, Street, Topo or <strong>Mangrove View</strong>.';
     // The year card: satellite extent when that data is switched on, else this system's own records.
     $yearSliderStep = config('map.mangrove_history.enabled')
         ? '<i class="bi bi-graph-up"></i> See <strong>mangrove extent by year</strong> since 1985.'
