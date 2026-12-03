@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class Delineation extends Model
 {
@@ -20,6 +21,9 @@ class Delineation extends Model
     {
         static::deleting(function (Delineation $delineation) {
             $delineation->deleteReviewNotifications();
+            // Field photos: the rows go with the foreign key, their files are removed here.
+            $delineation->photos()->get()->each->delete();
+            Storage::disk('local')->deleteDirectory(DelineationPhoto::directoryFor($delineation->id));
             // Re-surveys of a deleted area stand as areas of their own (the foreign key does the same on MySQL).
             static::query()
                 ->where('reassesses_delineation_id', $delineation->id)
@@ -178,6 +182,12 @@ class Delineation extends Model
     public function annualObservations(): HasMany
     {
         return $this->hasMany(DelineationAnnualObservation::class);
+    }
+
+    /** Field photos (DelineationPhoto), newest first. */
+    public function photos(): HasMany
+    {
+        return $this->hasMany(DelineationPhoto::class)->latest()->orderByDesc('id');
     }
 
     public function plantingRecommendations(): HasMany

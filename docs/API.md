@@ -43,6 +43,10 @@ Limits are per user (or per IP for guests), per minute, and each endpoint counts
 | `GET /map/delineations` | 120 |
 | `POST /delineations/location-preview` | 60 |
 | `GET`, `PUT`, `DELETE /delineations/draft` | 60 each |
+| `GET /delineations/{id}/photos` | 120 |
+| `POST /delineations/{id}/photos` | 40 |
+| `PATCH`, `DELETE /delineations/{id}/photos/{photo}` | 60 each |
+| `GET /delineations/{id}/photos/{photo}/image` | 600 |
 | `PUT /drone-imagery/uploads/{id}/files/{f}/chunks/{c}` | 3000 |
 | `POST /drone-imagery/uploads`, `.../complete` | 20 |
 | `POST /drone-imagery`, `.../segmentation`, `.../confirm` | 10 |
@@ -151,6 +155,16 @@ The shapes drawn on the Delineate page but not saved yet. They belong to the cur
 ### `DELETE /expert/delineations/{delineation}`
 - **Who:** expert. Approved and pending delineations can be removed at any time. Rejected ones only after the 7-day revision window; before that the response is `422` with the date.
 - The owner is notified unless it is the expert's own.
+
+### Field photos: `/delineations/{delineation}/photos`
+Geotagged photos from the site, shown in the map's details panel and as camera pins on the map. The server reads each photo's GPS position and the time it was taken from its EXIF (read as Philippine time), then stores a re-encoded copy (at most 1600 px, plus a 360 px thumbnail) without any EXIF. A photo without GPS is kept with no location and can be placed by hand.
+- **Who sees them:** whoever can see the delineation: its owner, experts and admins, and everyone once it is approved (otherwise `404`). **Who adds them:** the owner and experts (`403` for others, admins included). **Who changes or deletes one:** its uploader, the delineation's owner and experts.
+- **`GET`** returns `200`: `{"photos": [photo, ...], "can_add": true, "max": 30}`, newest first. Each photo: `id`, `url`, `thumb_url`, `width`, `height`, `caption`, `lat`, `lng` (null without a location), `location_source` (`gps`, `device`, `manual` or null), `place` (`inside`, `outside` (more than 30 m outside the boundary) or `unknown`), `distance_m`, `taken_at`, `created_at`, `uploaded_by`, `can_manage`.
+- **`POST`** (multipart, one photo per request): `photo` (JPG, PNG or WebP, up to 20 MB, at most 50 megapixels), `caption` (optional, up to 500 characters), `latitude` + `longitude` (optional: the phone's position when the photo was taken, used only when the photo has no GPS of its own; then `location_source` is `device`). Returns `201` `{"photo": {...}}`. `422` for a file that isn't a picture, or when the area already has 30 photos.
+- **`PATCH /delineations/{delineation}/photos/{photo}`** body: `caption` and/or `latitude` + `longitude` (both, or both null to clear the location). A location set here is `manual`. Returns `{"photo": {...}}`.
+- **`DELETE /delineations/{delineation}/photos/{photo}`** deletes the photo and its files.
+- **`GET /delineations/{delineation}/photos/{photo}/image`** (`?size=thumb` for the thumbnail) serves the JPEG. A photo of another delineation is `404`.
+- Deleting the delineation deletes its photos.
 
 ## Planting recommendations (experts)
 

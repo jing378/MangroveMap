@@ -214,6 +214,7 @@
         const layerShown = satelliteOn && satellite && satelliteLayer && mainMap.hasLayer(satelliteLayer);
         if (!layerShown) return;
         if (event.originalEvent?.mangroveLayerClick) return; // a delineation, marker, ... handled it
+        if (isPlacingFieldPhoto()) return; // the click places a field photo (field-photos-scripts)
         if (event.originalEvent?.target?.closest?.('.leaflet-marker-icon, .leaflet-popup')) return;
         if (drawingMode || isGeometryEditLocked() || mainMap.getContainer().style.cursor === 'crosshair') return;
 

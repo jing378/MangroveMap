@@ -10,6 +10,7 @@ use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\DelineationAnnualObservationController;
 use App\Http\Controllers\DelineationDraftController;
+use App\Http\Controllers\DelineationPhotoController;
 use App\Http\Controllers\DroneImageryController;
 use App\Http\Controllers\DroneImageryUploadController;
 use App\Http\Controllers\EndUserController;
@@ -364,6 +365,24 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
     Route::get('/delineations/{delineation}/annual-observations', [DelineationAnnualObservationController::class, 'index'])
         ->name('delineations.annual-observations.index');
+    // Geotagged field photos of a delineation (map details panel, "Field photos"; DelineationPhotoController).
+    Route::scopeBindings()->group(function () {
+        Route::get('/delineations/{delineation}/photos', [DelineationPhotoController::class, 'index'])
+            ->middleware('throttle:120,1,delineations.photos.index')
+            ->name('delineations.photos.index');
+        Route::post('/delineations/{delineation}/photos', [DelineationPhotoController::class, 'store'])
+            ->middleware('throttle:40,1,delineations.photos.store')
+            ->name('delineations.photos.store');
+        Route::get('/delineations/{delineation}/photos/{photo}/image', [DelineationPhotoController::class, 'image'])
+            ->middleware('throttle:600,1,delineations.photos.image')
+            ->name('delineations.photos.image');
+        Route::patch('/delineations/{delineation}/photos/{photo}', [DelineationPhotoController::class, 'update'])
+            ->middleware('throttle:60,1,delineations.photos.update')
+            ->name('delineations.photos.update');
+        Route::delete('/delineations/{delineation}/photos/{photo}', [DelineationPhotoController::class, 'destroy'])
+            ->middleware('throttle:60,1,delineations.photos.destroy')
+            ->name('delineations.photos.destroy');
+    });
     Route::post('/delineations/location-preview', [EndUserController::class, 'previewDelineationLocation'])
         ->middleware('throttle:60,1,delineations.location-preview')
         ->name('delineations.location-preview');

@@ -45,6 +45,11 @@
                     title="Import a shapefile: a .zip, or the .shp with its .dbf, .shx and .prj files">
                     <i class="bi bi-file-earmark-arrow-up"></i><span>Import shapefile</span>
                   </button>
+                  {{-- Walk the boundary with the phone's GPS (boundary-walk-scripts): traced or corner by corner. --}}
+                  <button type="button" class="draw-btn" id="walkBoundaryBtn"
+                    title="Walk around the mangroves with your phone: the boundary is traced from its GPS">
+                    <i class="bi bi-person-walking"></i><span>Walk boundary</span>
+                  </button>
                 </div>
                 <input type="file" id="importShapefileInput" hidden multiple
                   accept=".zip,.shp,.dbf,.shx,.prj,.cpg,application/zip">              @else
@@ -79,6 +84,7 @@
             <div class="delineation-draw-hint" id="delineationDrawHint" role="status" aria-live="polite" hidden>
               Click to add points. Click the starting point or double-click to finish the area. Esc cancels.
             </div>
+            @include('users.partials.boundary-walk')
             {{-- Unsaved areas are kept as a draft in the login session (workspace-scripts, delineation draft). --}}
             <div class="draft-status-chip" id="delineationDraftChip" role="status" aria-live="polite" hidden>
               <i class="bi bi-cloud-check" aria-hidden="true"></i>
@@ -152,6 +158,23 @@
               <div class="d-row d-row-wide d-row-recommendation"><span class="d-key"><i class="bi bi-flower1" aria-hidden="true"></i> Planting recommendation</span><span class="d-val" id="delineationPlantingRecommendation" style="white-space:pre-line;overflow-wrap:anywhere;">No recommendation provided</span></div>
               <div class="d-row d-row-wide" id="delineationLastEditedRow" style="display:none;"><span class="d-key"><i class="bi bi-pencil-fill" aria-hidden="true"></i> Boundary last edited by</span><span class="d-val" id="delineationLastEditedBy">-</span></div>
             </div>
+            {{-- Geotagged field photos of a saved area (DelineationPhotoController; field-photos-scripts). --}}
+            <section id="fieldPhotos" class="field-photos" aria-labelledby="fieldPhotosTitle" hidden>
+              <div class="field-photos-head">
+                <span class="d-key" id="fieldPhotosTitle"><i class="bi bi-camera-fill" aria-hidden="true"></i> Field photos</span>
+                <span class="field-photos-count" id="fieldPhotosCount"></span>
+              </div>
+              <p class="field-photos-empty" id="fieldPhotosEmpty" hidden>No photos yet.</p>
+              <div class="field-photos-grid" id="fieldPhotosGrid"></div>
+              <p class="field-photos-status" id="fieldPhotosStatus" role="status" aria-live="polite" hidden></p>
+              <div id="fieldPhotosAddWrap" hidden>
+                <label class="btn panel-btn field-photos-add" id="fieldPhotosAddBtn">
+                  <i class="bi bi-camera" aria-hidden="true"></i> <span>Add photos</span>
+                  <input type="file" id="fieldPhotosInput" accept="image/jpeg,image/png,image/webp" multiple>
+                </label>
+                <p class="field-photos-help">Photos taken with location on are pinned where they were taken. Others you can place on the map.</p>
+              </div>
+            </section>
             {{-- Pending: other delineations it overlaps (DelineationReassessment::overlapsOf), so the same mangroves aren't approved twice. --}}
             <div id="delineationOverlapBox" class="delineation-overlap-box" role="note" hidden>
               <strong><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> <span id="delineationOverlapTitle"></span></strong>
@@ -460,4 +483,5 @@
     </div>
 </div>
 
+  @include('users.partials.field-photos')
   @include('users.partials.workspace-modals')

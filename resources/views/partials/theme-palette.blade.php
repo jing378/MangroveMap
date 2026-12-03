@@ -240,6 +240,7 @@
         --fg-3d5e49: #afcbb9;
         --fg-445944: #b3c5b3;
         --fg-4a6a4a: #a5c0a5;
+        --fg-4a6a55: #a5c0ae;
         --fg-4ade80: #54d483;
         --fg-4b5f56: #aebfb8;
         --fg-4b6655: #a8bfb1;
@@ -278,6 +279,7 @@
         --fg-b0392b: #da766a;
         --fg-b42318: #dc7c74;
         --fg-b42323: #da6d6d;
+        --fg-b45309: #dfa87e;
         --fg-b73318: #dc8472;
         --fg-b7791f: #dbae6d;
         --fg-b83828: #d97367;

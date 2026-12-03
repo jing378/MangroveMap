@@ -568,6 +568,7 @@
     }
 
     @include('users.partials.map-base-scripts')
+    @include('users.partials.field-photos-scripts')
     @if (config('map.mangrove_history.enabled'))
       @include('users.partials.mangrove-history-scripts')
     @endif
@@ -1144,6 +1145,7 @@
       const infoCard = document.getElementById('delineationInfoCard');
       if (infoCard) infoCard.style.display = 'none';
       selectedDrawnIndex = -1;
+      hideFieldPhotos();
 
       setTimeout(() => {
         if (typeof mainMap !== 'undefined' && mainMap) {
@@ -1432,7 +1434,8 @@
         : feature.drone_imagery_layer_id
           ? 'Drone imagery (AI-assisted)'
           : (feature.source === 'ai' ? 'Drone imagery AI (draft)'
-            : feature.source === 'shapefile' ? 'Imported from a shapefile' : 'Drawn on the map');
+            : feature.source === 'shapefile' ? 'Imported from a shapefile'
+              : feature.source === 'gps' ? 'Walked with GPS' : 'Drawn on the map');
       document.getElementById('delineationFeatureArea').textContent = formatFeatureAreaHectares(feature);
       renderDelineationOverlaps(feature);
       const locationEl = document.getElementById('delineationFeatureLocation');
@@ -1498,6 +1501,8 @@
       // The draft warning goes with it (unsaved shapes are only kept in the login session).
       const draftNote = document.getElementById('delineationDraftNote');
       if (draftNote) draftNote.hidden = !!feature.delineation_id;
+      // Field photos of a saved area (field-photos-scripts).
+      showFieldPhotos(feature);
 
       // Fly/fit to the clicked delineated feature (skipped when restoring undo/redo history)
       if (options.fly !== false && typeof mainMap !== 'undefined' && mainMap && Array.isArray(feature.coords) && feature.coords.length > 0) {
@@ -2831,7 +2836,10 @@
         setSaveButtonSaving(false);
         // After "Got it", reload from the server so the new delineation shows with its saved status, location and genus.
         window.syncDelineationDraft?.(); // the saved shapes leave the draft
+        // Photos taken while walking these areas (boundary-walk-scripts) go up while the success message shows.
+        const walkPhotoUploads = payload.delineation?.id ? uploadWalkPhotos(newFeatures, payload.delineation.id) : null;
         await showSuccessModal(payload.message || 'Delineation saved and submitted for expert review.');
+        await walkPhotoUploads;
         if (payload.delineation?.id) await refreshMapData({ selectDelineationId: payload.delineation.id });
       } catch (error) {
         setSaveButtonSaving(false);
@@ -3045,6 +3053,8 @@
         importShapefileFiles(files);
       });
     }
+
+    @include('users.partials.boundary-walk-scripts')
 
     const saveDelineationMetaBtn = document.getElementById('saveDelineationMetaBtn');
     if (saveDelineationMetaBtn) {
@@ -3340,6 +3350,7 @@
           }).addTo(delineationLayer);
           marker.on('click', (e) => {
             if (drawingMode && !lineOnlyDelineation) return;
+            if (isPlacingFieldPhoto()) return; // the map click places the photo
             if (e && e.originalEvent) L.DomEvent.stopPropagation(e);
             selectDrawnFeature(i);
           });
@@ -3373,6 +3384,7 @@
           }).addTo(delineationLayer);
           line.on('click', (e) => {
             if (drawingMode && (!lineOnlyDelineation || addingAreaToEdit)) return;
+            if (isPlacingFieldPhoto()) return; // the map click places the photo
             if (e && e.originalEvent) L.DomEvent.stopPropagation(e);
             selectDrawnFeatureAndRefresh(i);
           });
@@ -3398,6 +3410,7 @@
           polygon.on('click', (e) => {
             // While drawing a new area into an edited delineation, a click inside a shape adds a point.
             if (drawingMode && (!lineOnlyDelineation || addingAreaToEdit)) return;
+            if (isPlacingFieldPhoto()) return; // the map click places the photo
             if (e && e.originalEvent) L.DomEvent.stopPropagation(e);
             selectDrawnFeatureAndRefresh(i);
           });
