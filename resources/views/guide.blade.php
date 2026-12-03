@@ -1162,8 +1162,10 @@
             <summary>The blue dot moves even though I'm standing still.</summary>
             <p>That is GPS drift: every reading has a few metres of error, so the position wanders inside the light-blue accuracy circle,
                 most of all in the first minute and near buildings or trees. The dot shows an average of the last few readings to keep it
-                steady, and no points are added while the phone says you are standing still (the card then shows <em>Standing still</em>).
-                If a stray point does appear, tap <strong>Undo point</strong>. Right after you open Walk boundary the phone may still be
+                steady and holds it in place for small shifts while you stand still. Points are only added once you have really moved
+                several metres over the last few seconds, so drift around one spot doesn't count as walking (the card then shows
+                <em>Standing still</em>). While the card is open the map won't zoom in closer than the imagery is sharp, since at the
+                closest zooms a few metres of wobble look like a long way. If a stray point does appear, tap <strong>Undo point</strong>. Right after you open Walk boundary the phone may still be
                 <em>Finding your position</em>: its first guesses come from Wi-Fi and cell towers and can be hundreds of metres off, so
                 the dot is only drawn once it is within about 100 m, and the map jumps to you when the GPS is accurate. Turning
                 location on a minute early, in the open with mobile data on, makes this quicker.</p>

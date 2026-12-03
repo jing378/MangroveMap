@@ -20,6 +20,16 @@
     // Readings worse than this aren't drawn at all ("Finding your position..."), and a reading at least twice as
     // good as the earlier ones replaces them, so the dot jumps to the right spot instead of gliding there.
     const WALK_ROUGH_M = 100;
+    // Standing still is judged from where the phone actually went: the newest reading against the average of the
+    // readings 6-12 s before it (the newest two averaged too). Moving means more than max(WALK_STILL_M, 3/4 of the
+    // accuracy) from there: a slow walk covers ~9 m in that time, while averaged drift around one spot stays smaller, and a reported speed, if any, of at least
+    // WALK_MIN_SPEED. While standing still the dot doesn't move for shifts smaller than max(3 m, accuracy).
+    const WALK_STILL_M = 5;
+    const WALK_MIN_SPEED = 0.3;
+    const WALK_TRACK_MS = 15000;
+    const WALK_MOVING_RUN = 3;
+    // Satellite imagery is blurry beyond this zoom, and at closer zooms GPS wobble looks huge: capped while walking.
+    const WALK_MAX_ZOOM = 19;
     const WALK_ACCURACY_CHOICES = [5, 10, 20];
     const WALK_DEFAULT_ACCURACY_M = 10;
     const WALK_ACCURACY_KEY = 'mangrovemap.boundary-walk-accuracy';
@@ -53,6 +63,9 @@
       watchId: null,
       fix: null, // latest { lat, lng, acc, time, speed }
       recent: [], // the last few fixes, averaged into `shown`
+      movingRun: 0, // readings in a row that looked like walking
+      track: [], // usable fixes of the last WALK_TRACK_MS, for telling walking from standing still
+      savedMaxZoom: null, // the map's own max zoom, put back when the card closes
       shown: null, // where the dot is drawn: the smoothed position { lat, lng, acc }
       moving: null, // true / false from the phone's speed, null when it doesn't report one
       sampling: null, // fixes collected by "Mark corner here"
@@ -264,6 +277,23 @@
       return { lat: lat / sumW, lng: lng / sumW, acc: Math.min(...fixes.map(f => f.acc)) };
     }
 
+    /** true walking, false standing still, null not known yet (no readings from 6+ s ago and no speed). */
+    function walkIsMoving(fix) {
+      if (fix.acc <= WALK_ROUGH_M) {
+        walk.track = walk.track.filter(f => fix.time - f.time <= WALK_TRACK_MS).concat(fix);
+      }
+      const speedSaysStill = fix.speed !== null && fix.speed < WALK_MIN_SPEED;
+      const earlier = walk.track.filter(f => fix.time - f.time >= 6000 && fix.time - f.time <= 12000);
+      if (!earlier.length) {
+        return fix.speed === null ? null : fix.speed >= WALK_MOVING_SPEED;
+      }
+      const moved = walkDistanceM(averageFixes(earlier), averageFixes(walk.track.slice(-2)));
+      const looksMoving = moved > Math.max(WALK_STILL_M, 0.75 * fix.acc) && !speedSaysStill;
+      // A single jump is usually drift: walking shows on WALK_MOVING_RUN readings in a row.
+      walk.movingRun = looksMoving ? walk.movingRun + 1 : 0;
+      return walk.movingRun >= WALK_MOVING_RUN;
+    }
+
     function onWalkPosition(position) {
       const speed = position.coords.speed;
       const fix = {
@@ -276,8 +306,8 @@
       walk.fix = fix;
       if (walk.sampling) walk.sampling.push(fix);
 
-      // Moving or standing still: from the phone's own speed when it gives one (null = unknown).
-      walk.moving = fix.speed === null ? null : fix.speed >= WALK_MOVING_SPEED;
+      // Moving or standing still: from how far the phone really went in the last few seconds (null = unknown).
+      walk.moving = walkIsMoving(fix);
       if (fix.acc <= WALK_ROUGH_M) {
         // Readings much worse than this one (the rough early ones) are dropped rather than averaged in.
         walk.recent = walk.recent
@@ -285,18 +315,25 @@
           .concat(fix)
           .slice(-WALK_SMOOTH_FIXES);
         // Walking: follow the newest readings closely, so the dot doesn't lag behind. Standing: average them all.
-        walk.shown = averageFixes(walk.moving ? walk.recent.slice(-2) : walk.recent);
+        const next = averageFixes(walk.moving ? walk.recent.slice(-2) : walk.recent);
+        // Hold the dot still for small shifts unless they are walking: GPS wobble shouldn't move it.
+        const holdWithin = Math.max(3, next.acc);
+        if (!walk.shown || walk.moving || walkDistanceM(walk.shown, next) > holdWithin) {
+          walk.shown = next;
+        } else {
+          walk.shown = { ...walk.shown, acc: next.acc };
+        }
       }
 
       if (walk.shown) {
         const here = [walk.shown.lat, walk.shown.lng];
         if (!walk.centred) {
           walk.centred = true;
-          mainMap.setView(here, Math.max(mainMap.getZoom(), 18), { animate: false });
+          mainMap.setView(here, Math.min(Math.max(mainMap.getZoom(), 18), WALK_MAX_ZOOM), { animate: false });
         } else if (!walk.snapped && fix.acc <= walk.maxAccuracy) {
           // The first good reading: jump there at once instead of panning across.
           walk.snapped = true;
-          mainMap.setView(here, Math.max(mainMap.getZoom(), 18), { animate: false });
+          mainMap.setView(here, Math.min(Math.max(mainMap.getZoom(), 18), WALK_MAX_ZOOM), { animate: false });
         } else if (!mainMap.getBounds().pad(-0.15).contains(here)) {
           mainMap.panTo(here);
         }
@@ -307,8 +344,10 @@
         && walk.moving !== false) {
         const last = walk.points[walk.points.length - 1];
         // The step must be longer than the GPS's own error as well as WALK_STEP_M, or drift draws a scribble.
-        if (!last || walkDistanceM(last, fix) >= Math.max(WALK_STEP_M, fix.acc)) {
-          addWalkPoint({ lat: fix.lat, lng: fix.lng, acc: Math.round(fix.acc), corner: false });
+        // The point is the newest two readings averaged (what the dot shows while walking), which halves the jitter.
+        const at = walk.track.length >= 2 ? averageFixes(walk.track.slice(-2)) : fix;
+        if (!last || walkDistanceM(last, at) >= Math.max(WALK_STEP_M, fix.acc)) {
+          addWalkPoint({ lat: at.lat, lng: at.lng, acc: Math.round(fix.acc), corner: false });
         }
       }
       renderWalk();
@@ -379,6 +418,8 @@
       walk.photos = [];
       walk.fix = null;
       walk.recent = [];
+      walk.track = [];
+      walk.movingRun = 0;
       walk.shown = null;
       walk.moving = null;
       walk.sampling = null;
@@ -388,6 +429,9 @@
       if (WALK_ACCURACY_CHOICES.includes(Number(saved?.maxAccuracy))) walk.maxAccuracy = Number(saved.maxAccuracy);
       if (walkEls.accuracyLimit) walkEls.accuracyLimit.value = String(walk.maxAccuracy);
       walk.layer.addTo(mainMap);
+      if (walk.savedMaxZoom === null) walk.savedMaxZoom = mainMap.getMaxZoom();
+      mainMap.setMaxZoom(Math.min(walk.savedMaxZoom, WALK_MAX_ZOOM));
+      if (mainMap.getZoom() > WALK_MAX_ZOOM) mainMap.setZoom(WALK_MAX_ZOOM, { animate: false });
       walkEls.card.hidden = false;
       walkEls.startBtn?.classList.add('active');
       if (walk.points.length) mainMap.fitBounds(L.latLngBounds(walkCoords()), { padding: [60, 60], maxZoom: 19 });
@@ -406,11 +450,15 @@
       walk.photos = [];
       walk.fix = null;
       walk.recent = [];
+      walk.track = [];
+      walk.movingRun = 0;
       walk.shown = null;
       walk.moving = null;
       walk.sampling = null;
       walk.layer.clearLayers();
       walk.layer.remove();
+      if (walk.savedMaxZoom !== null) mainMap.setMaxZoom(walk.savedMaxZoom);
+      walk.savedMaxZoom = null;
       walkEls.card.hidden = true;
       walkEls.startBtn?.classList.remove('active');
       try { localStorage.removeItem(WALK_STORAGE_KEY); } catch (e) { /* unavailable */ }
@@ -659,6 +707,8 @@
         stopWalkWatch();
         walk.fix = null;
         walk.recent = [];
+        walk.track = [];
+        walk.movingRun = 0;
         walk.shown = null;
         walk.moving = null;
         saveWalkToStorage();
