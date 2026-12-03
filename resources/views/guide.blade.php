@@ -814,7 +814,8 @@
         <ol class="guide-steps">
             <li>On <strong>Delineate</strong>, tap <i class="bi bi-person-walking"></i> <strong>Walk boundary</strong> and allow location access.
                 Nothing is recorded yet: wait in the open until <strong>GPS accuracy</strong> shows a few metres, stand at your first
-                corner, then press <strong>Start walking</strong>.</li>
+                corner, then press <strong>Start walking</strong>. If the GPS won't settle, press <strong>Start anyway</strong>: points
+                are added as soon as it is within your limit.</li>
             <li>With <strong>Trace as I walk</strong> on, walk along the edge of the mangroves: a point is added every few metres while the GPS
                 is within the limit you chose (<strong>±10 m</strong> is recommended; <strong>±5 m</strong> is stricter, <strong>±20 m</strong>
                 is for heavy canopy).</li>

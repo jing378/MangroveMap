@@ -158,7 +158,7 @@
       const count = walk.points.length;
       let state = 'Waiting for GPS...';
       let recording = false;
-      if (!walk.started) state = walk.fix ? 'Ready to start' : 'Waiting for GPS...';
+      if (!walk.started) state = !walk.fix ? 'Waiting for GPS...' : (walk.fix.acc > walk.maxAccuracy ? 'Weak GPS' : 'Ready to start');
       else if (walk.stopped) state = 'Stopped';
       else if (walk.paused) state = 'Paused';
       else if (walk.sampling) state = 'Marking corner';
@@ -186,6 +186,8 @@
       els.undo.disabled = count === 0;
       els.finish.disabled = count < 3;
       els.begin.hidden = walk.started;
+      const gpsReady = !!walk.fix && walk.fix.acc <= walk.maxAccuracy;
+      els.begin.innerHTML = `<i class="bi bi-play-fill" aria-hidden="true"></i> ${gpsReady ? 'Start walking' : 'Start anyway'}`;
       els.controls.hidden = !walk.started || walk.stopped;
       els.stoppedPanel.hidden = !walk.stopped;
       els.corner.disabled = walk.paused;
@@ -209,10 +211,13 @@
           ? 'Recording is stopped. Walk at least three points apart (Continue walking) to make a boundary, or Discard.'
           : 'Recording is stopped and the GPS is off. Use this boundary closes the shape back to where you started.';
       } else if (!walk.started) {
-        note = walk.fix && walk.fix.acc > walk.maxAccuracy
-          ? `The GPS is off by about ${Math.round(walk.fix.acc)} m. Wait in the open until it is within ±${walk.maxAccuracy} m, then press Start walking at your first corner.`
-          : 'Stand at your starting point and press Start walking. Nothing is recorded until then.';
-        warning = !!walk.fix && walk.fix.acc > walk.maxAccuracy;
+        // Starting never waits for the GPS: points simply begin once a reading is within the limit.
+        note = !walk.fix
+          ? 'No GPS reading yet. You can start anyway: points are added as soon as the GPS finds you.'
+          : (walk.fix.acc > walk.maxAccuracy
+            ? `The GPS is off by about ${Math.round(walk.fix.acc)} m. You can start anyway: points are added once it is within ±${walk.maxAccuracy} m (or choose a wider limit above).`
+            : 'Stand at your starting point and press Start walking. Nothing is recorded until then.');
+        warning = !walk.fix || walk.fix.acc > walk.maxAccuracy;
       } else if (walk.sampling) {
         note = `Stand still at the corner. It is saved once the GPS is within ±${WALK_CORNER_TARGET_M} m. Tap the button again to cancel.`;
       } else if (walk.started && !walk.paused && els.auto.checked && walk.moving === false && walk.fix && walk.fix.acc <= walk.maxAccuracy) {
@@ -600,6 +605,7 @@
       walkEls.begin.addEventListener('click', () => {
         walk.started = true;
         walk.paused = false;
+        startWalkWatch(); // in case the GPS stopped (e.g. location access was refused, then allowed)
         // The first point is where they stand (the steadied position), when the GPS is good enough.
         const fix = walk.fix;
         const here = walk.shown;
