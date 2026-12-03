@@ -29,11 +29,12 @@ class MapQuickGuideTest extends TestCase
             ->assertSee('Quick guide: Delineating')
             ->assertSee('An expert reviews it.')
             ->assertSee('<strong>Import shapefile</strong>', false)
+            ->assertSee('<strong>Walk boundary</strong>', false)
             ->assertSee(route('guide').'#delineate', false);
 
         // The map's steps name the controls that exist now.
         $this->actingAs($resident)->get(route('map'))
-            ->assertSee('<strong>Mangrove 400-ft View</strong>', false)
+            ->assertSee('<strong>Mangrove View</strong>', false)
             ->assertSee('Tap a <strong>genus</strong>', false)
             ->assertDontSee('Switch to <strong>Satellite</strong>', false);
     }

@@ -58,6 +58,7 @@
         --bd-eef2ee: #2c3a2c;
         --bd-eef3ee: #2a3b2a;
         --bd-f0c4bd: #53322d;
+        --bd-f0c98a: #635235;
         --bd-f0d29a: #5e4f33;
         --bd-f0d8d4: #4b2d28;
         --bd-f0d9a0: #5c5032;

@@ -1,5 +1,6 @@
 {{-- "Walk boundary" on the Delineate page: the card over the map while someone walks around a mangrove stand with
-     their phone. Auto-trace adds a point every few metres; "Mark corner" drops an averaged point where they stand;
+     their phone. Auto-trace adds a point every few metres while the GPS is within the chosen limit; "Mark corner"
+     waits until the GPS is within ±5 m and drops the averaged point where they stand;
      "Photo here" keeps a field photo with the phone's position (uploaded after the delineation is saved).
      The code is boundary-walk-scripts (inside workspace-scripts). --}}
 <style>
@@ -143,6 +144,32 @@
     color: var(--fg-6a8a6a, #6a8a6a);
   }
 
+  .walk-limit {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    margin: -2px 0 10px 24px;
+    font-size: 11.5px;
+    color: var(--fg-4a6a55, #4a6a55);
+  }
+
+  .walk-limit select {
+    padding: 4px 8px;
+    border: 1px solid var(--bd-d4dfd4, #d4dfd4);
+    border-radius: 8px;
+    background: var(--bg-f8faf7, #f8faf7);
+    color: var(--fg-182918, #182918);
+    font: inherit;
+    font-weight: 700;
+  }
+
+  .walk-card .walk-corner.is-sampling {
+    background: var(--bg-fff4e0, #fff4e0);
+    border-color: var(--bd-f0c98a, #f0c98a);
+    color: var(--fg-b45309, #b45309);
+  }
+
   .walk-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -238,7 +265,15 @@
   </div>
   <label class="walk-auto">
     <input type="checkbox" id="walkAutoTrace" checked>
-    <span><strong>Trace as I walk</strong><small>Adds a point every few metres while the GPS is good. Turn it off to mark only the corners.</small></span>
+    <span><strong>Trace as I walk</strong><small>Adds a point every few metres while the GPS is within the limit below. Turn it off to mark only the corners.</small></span>
+  </label>
+  <label class="walk-limit" for="walkAccuracyLimit">
+    <span>Only record points when the GPS is within</span>
+    <select id="walkAccuracyLimit">
+      <option value="5">±5 m (strict, may wait)</option>
+      <option value="10" selected>±10 m (recommended)</option>
+      <option value="20">±20 m (under heavy canopy)</option>
+    </select>
   </label>
   <div class="walk-actions">
     <button type="button" class="btn btn-g walk-corner" id="walkCornerBtn"><i class="bi bi-geo-alt-fill"></i> Mark corner here</button>

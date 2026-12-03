@@ -808,6 +808,31 @@
             and .prj files together). Each polygon becomes an area you can check and edit, up to 20 per delineation. Then choose the genus
             and save as usual.</div>
 
+        <h3 id="walk-boundary">Walk the boundary with your phone</h3>
+        <p>On site, your phone's GPS can draw the area for you while you walk around the mangroves. Use your phone, not a laptop: most
+            laptops have no GPS and only guess their position from Wi-Fi.</p>
+        <ol class="guide-steps">
+            <li>On <strong>Delineate</strong>, tap <i class="bi bi-person-walking"></i> <strong>Walk boundary</strong> and allow location access.
+                Wait in the open until <strong>GPS accuracy</strong> shows a few metres.</li>
+            <li>With <strong>Trace as I walk</strong> on, walk along the edge of the mangroves: a point is added every few metres while the GPS
+                is within the limit you chose (<strong>±10 m</strong> is recommended; <strong>±5 m</strong> is stricter, <strong>±20 m</strong>
+                is for heavy canopy).</li>
+            <li>For exact corners, stand still and tap <strong>Mark corner here</strong>. It waits until the GPS is within ±5 m, then saves the
+                averaged position. If it can't get there in 30 seconds, it asks whether to use the best it reached. Turn
+                <strong>Trace as I walk</strong> off to map an area corner by corner. Tap the button again to cancel.</li>
+            <li><strong>Photo here</strong> takes a field photo where you stand; it is added to the area under <em>Field photos</em> when you save.</li>
+            <li>Tap <strong>Finish</strong>. The shape closes back to where you started and becomes an area like a drawn one: check it against
+                the imagery, choose the genus, and save.</li>
+        </ol>
+        <div class="guide-tip"><i class="bi bi-phone"></i><strong>Keep the page open with the screen on.</strong> A locked phone stops
+            sending its position. If the page closes, the walk comes back paused the next time you open Delineate (photos not saved yet
+            are lost). Turn off battery saver and turn on precise location for the best accuracy.</div>
+
+        <h3>Field photos</h3>
+        <p>Open a saved area and use <strong>Add photos</strong> under <em>Field photos</em>. Photos with location are pinned where they
+            were taken; a photo taken outside the area is marked in amber. Without location, open it and choose <strong>Place on map</strong>
+            or <strong>Use where I am now</strong>.</p>
+
         <h3>What the review status means</h3>
         <dl class="guide-defs">
             <dt><span class="guide-pill is-pending">Pending</span></dt>
@@ -964,6 +989,10 @@
         </ul>
         <p style="margin-top:10px;">You can also draw your own delineations on <strong>Delineate</strong> and correct the boundaries of resident
             records. Your own delineations are approved immediately, and every boundary change is saved in the revision history.</p>
+        <p>In the field, <i class="bi bi-person-walking"></i> <strong>Walk boundary</strong> on Delineate traces a new area from your phone's
+            GPS as you walk its edge, or corner by corner with <strong>Mark corner here</strong> (it waits for ±5 m). Residents' areas can
+            carry <strong>Field photos</strong> taken on site: open them in the panel when you review, and note any marked as taken outside
+            the area.</p>
         <div class="guide-actions"><a class="guide-top" href="#guide-top"><i class="bi bi-arrow-up"></i> Back to top</a></div>
     </section>
 
@@ -1119,6 +1148,12 @@
             <p>Use a georeferenced GeoTIFF (.tif/.tiff) exported as an RGB orthomosaic, or drone photos taken straight down that carry their
                 GPS. Files from places far apart (for example two municipalities) can't be one survey: upload each place separately. Large
                 surveys can take a long time. If it shows <em>Processing failed</em>, click <em>Edit &amp; retry</em> or ask an administrator.</p>
+        </details>
+        <details>
+            <summary>Walk boundary says "Waiting for better GPS" or adds no points.</summary>
+            <p>The GPS isn't accurate enough yet for the limit you chose. Move away from buildings and thick canopy, wait a minute, or
+                choose <strong>±20 m</strong>. On a laptop it rarely works: use your phone. Location also needs the site's secure (https)
+                address and location access allowed for it.</p>
         </details>
         <details>
             <summary>My shapefile won't import.</summary>

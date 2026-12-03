@@ -1,19 +1,36 @@
     {{-- Walk the boundary (Delineate page, #walkCard in partials boundary-walk). Inlined into workspace-scripts'
          <script>: uses mainMap, drawnFeatures, the history/selection helpers and the field photo endpoint.
          The phone's GPS is watched while the card is open. "Trace as I walk" adds a point every WALK_STEP_M once the
-         accuracy is within WALK_MAX_ACCURACY_M; "Mark corner here" averages the fixes of a few seconds into one point.
+         accuracy is within the limit picked on the card (walk.maxAccuracy: ±5, ±10 or ±20 m, remembered per browser);
+         "Mark corner here" keeps averaging fixes until they are within WALK_CORNER_TARGET_M (or asks after
+         WALK_CORNER_MAX_MS whether to use the best it got).
          Finish turns the points into an unsaved area (source 'gps') like a hand-drawn one. The points are kept in
          localStorage while walking, so a closed tab or a reload continues the walk (paused). Photos taken during the
          walk ("Photo here") stay in this page (by walk_id) and are uploaded with the phone's position once the
          delineation is saved (uploadWalkPhotos, called by persistDelineation). --}}
     const WALK_STEP_M = 5;
-    const WALK_MAX_ACCURACY_M = 20;
-    const WALK_CORNER_MAX_ACCURACY_M = 30;
-    const WALK_CORNER_SAMPLE_MS = 5000;
+    const WALK_ACCURACY_CHOICES = [5, 10, 20];
+    const WALK_DEFAULT_ACCURACY_M = 10;
+    const WALK_ACCURACY_KEY = 'mangrovemap.boundary-walk-accuracy';
+    const WALK_CORNER_TARGET_M = 5;
+    const WALK_CORNER_MIN_MS = 3000; // at least this long, so a single lucky fix doesn't make the corner
+    const WALK_CORNER_SETTLE_MS = 10000; // after this, one fix within the target is enough (phones that report slowly)
+    const WALK_CORNER_MAX_MS = 30000;
+    const WALK_CORNER_MAX_ACCURACY_M = 30; // worse fixes are never used, even when asked to keep the best
     const WALK_STORAGE_KEY = `mangrovemap.boundary-walk:${authUserId}`;
     const walkPhotosById = new Map(); // walk_id -> [{ file, lat, lng }] for walked areas not saved yet
 
+    function storedWalkAccuracy() {
+      try {
+        const value = Number(localStorage.getItem(WALK_ACCURACY_KEY));
+        return WALK_ACCURACY_CHOICES.includes(value) ? value : WALK_DEFAULT_ACCURACY_M;
+      } catch (e) {
+        return WALK_DEFAULT_ACCURACY_M;
+      }
+    }
+
     const walk = {
+      maxAccuracy: storedWalkAccuracy(),
       active: false,
       paused: false,
       walkId: null,
@@ -23,6 +40,7 @@
       watchId: null,
       fix: null, // latest { lat, lng, acc, time }
       sampling: null, // fixes collected by "Mark corner here"
+      cornerCancelled: false,
       centred: false,
       wakeLock: null,
       layer: L.layerGroup(),
@@ -37,6 +55,7 @@
       distance: document.getElementById('walkDistance'),
       area: document.getElementById('walkArea'),
       auto: document.getElementById('walkAutoTrace'),
+      accuracyLimit: document.getElementById('walkAccuracyLimit'),
       corner: document.getElementById('walkCornerBtn'),
       photo: document.getElementById('walkPhotoBtn'),
       photoInput: document.getElementById('walkPhotoInput'),
@@ -70,6 +89,7 @@
           walkId: walk.walkId,
           startedAt: walk.startedAt,
           auto: !!walkEls.auto?.checked,
+          maxAccuracy: walk.maxAccuracy,
           points: walk.points,
         }));
       } catch (e) { /* storage full or unavailable: the walk still works on this page */ }
@@ -121,7 +141,8 @@
       let state = 'Waiting for GPS...';
       let recording = false;
       if (walk.paused) state = 'Paused';
-      else if (walk.fix && walk.fix.acc > WALK_MAX_ACCURACY_M) state = 'Weak GPS signal';
+      else if (walk.sampling) state = 'Marking corner';
+      else if (walk.fix && walk.fix.acc > walk.maxAccuracy) state = 'Waiting for better GPS';
       else if (walk.fix) {
         recording = !!els.auto.checked;
         state = recording ? 'Recording' : 'Mark each corner';
@@ -131,7 +152,8 @@
 
       const acc = walk.fix?.acc;
       els.accuracy.textContent = acc == null ? '-' : `±${Math.round(acc)} m`;
-      els.accuracy.className = acc == null ? '' : (acc <= 10 ? 'is-good' : (acc <= WALK_MAX_ACCURACY_M ? 'is-fair' : 'is-poor'));
+      // Green within the chosen limit, amber up to twice it, red beyond.
+      els.accuracy.className = acc == null ? '' : (acc <= walk.maxAccuracy ? 'is-good' : (acc <= walk.maxAccuracy * 2 ? 'is-fair' : 'is-poor'));
       els.points.textContent = String(count);
       let walked = 0;
       for (let i = 1; i < count; i++) walked += walkDistanceM(walk.points[i - 1], walk.points[i]);
@@ -143,7 +165,7 @@
       els.pause.querySelector('span').textContent = walk.paused ? 'Resume' : 'Pause';
       els.undo.disabled = count === 0;
       els.finish.disabled = count < 3;
-      els.corner.disabled = walk.paused || !!walk.sampling;
+      els.corner.disabled = walk.paused;
       els.photo.disabled = walk.paused;
 
       els.photos.hidden = walk.photos.length === 0;
@@ -159,8 +181,10 @@
 
       let note = 'Keep this page open with the screen on while you walk. Finish closes the shape back to where you started.';
       let warning = false;
-      if (walk.fix && walk.fix.acc > WALK_MAX_ACCURACY_M) {
-        note = `The GPS is off by about ${Math.round(walk.fix.acc)} m, so no points are added. Move into the open or wait a moment.`;
+      if (walk.sampling) {
+        note = `Stand still at the corner. It is saved once the GPS is within ±${WALK_CORNER_TARGET_M} m. Tap the button again to cancel.`;
+      } else if (walk.fix && walk.fix.acc > walk.maxAccuracy) {
+        note = `The GPS is off by about ${Math.round(walk.fix.acc)} m, more than the ±${walk.maxAccuracy} m you chose, so no points are added. Move into the open or wait a moment.`;
         warning = true;
       } else if (walk.photos.length) {
         note = `${walk.photos.length === 1 ? 'The photo is' : `The ${walk.photos.length} photos are`} added to the area when you save it. Keep this page open until then.`;
@@ -196,7 +220,7 @@
         mainMap.panTo([fix.lat, fix.lng]);
       }
 
-      if (!walk.paused && walkEls.auto.checked && fix.acc <= WALK_MAX_ACCURACY_M) {
+      if (!walk.paused && !walk.sampling && walkEls.auto.checked && fix.acc <= walk.maxAccuracy) {
         const last = walk.points[walk.points.length - 1];
         // A step must beat the noise as well as WALK_STEP_M, or standing still draws a scribble.
         if (!last || walkDistanceM(last, fix) >= Math.max(WALK_STEP_M, fix.acc * 0.6)) {
@@ -270,6 +294,8 @@
       walk.sampling = null;
       walk.centred = walk.points.length > 0;
       if (saved) walkEls.auto.checked = saved.auto !== false;
+      if (WALK_ACCURACY_CHOICES.includes(Number(saved?.maxAccuracy))) walk.maxAccuracy = Number(saved.maxAccuracy);
+      if (walkEls.accuracyLimit) walkEls.accuracyLimit.value = String(walk.maxAccuracy);
       walk.layer.addTo(mainMap);
       walkEls.card.hidden = false;
       walkEls.startBtn?.classList.add('active');
@@ -294,33 +320,16 @@
       try { localStorage.removeItem(WALK_STORAGE_KEY); } catch (e) { /* unavailable */ }
     }
 
-    // "Mark corner here": the fixes of a few seconds averaged (weighted by accuracy), so the corner sits still.
-    async function markWalkCorner() {
-      if (walk.sampling || walk.paused) return;
-      walk.sampling = walk.fix && Date.now() - walk.fix.time < 3000 ? [walk.fix] : [];
-      AppActions.setBusy(walkEls.corner, 'Hold still...');
-      renderWalkCard();
-      const started = Date.now();
-      await new Promise(resolve => {
-        const timer = setInterval(() => {
-          const best = Math.min(...walk.sampling.map(f => f.acc), Infinity);
-          if (Date.now() - started >= WALK_CORNER_SAMPLE_MS || (best <= 4 && walk.sampling.length >= 3)) {
-            clearInterval(timer);
-            resolve();
-          }
-        }, 250);
-      });
-      const fixes = walk.sampling.filter(f => f.acc <= WALK_CORNER_MAX_ACCURACY_M);
-      walk.sampling = null;
-      AppActions.clearBusy(walkEls.corner);
-      if (!walk.active) return;
-      if (!fixes.length) {
-        AppActions.notify(walk.fix
-          ? `The GPS is too weak here (±${Math.round(walk.fix.acc)} m). Wait a moment, or step into the open, and try again.`
-          : 'No GPS position yet. Wait a moment and try again.', 'error');
-        renderWalkCard();
-        return;
-      }
+    function setCornerButton(label, sampling) {
+      const btn = walkEls.corner;
+      btn.classList.toggle('is-sampling', sampling);
+      btn.setAttribute('aria-pressed', sampling ? 'true' : 'false');
+      btn.innerHTML = sampling
+        ? `<i class="bi bi-hourglass-split" aria-hidden="true"></i> ${escapeHtml(label)}`
+        : '<i class="bi bi-geo-alt-fill" aria-hidden="true"></i> Mark corner here';
+    }
+
+    function averageWalkFixes(fixes) {
       let sumW = 0, lat = 0, lng = 0;
       fixes.forEach(f => {
         const w = 1 / (f.acc * f.acc);
@@ -328,10 +337,75 @@
         lat += f.lat * w;
         lng += f.lng * w;
       });
-      const acc = Math.min(...fixes.map(f => f.acc));
-      addWalkPoint({ lat: lat / sumW, lng: lng / sumW, acc: Math.round(acc), corner: true });
+      return { lat: lat / sumW, lng: lng / sumW, acc: Math.min(...fixes.map(f => f.acc)) };
+    }
+
+    function saveWalkCorner(point) {
+      addWalkPoint({ lat: point.lat, lng: point.lng, acc: Math.round(point.acc), corner: true });
       renderWalk();
-      AppActions.notify(`Corner ${walk.points.filter(p => p.corner).length} marked (±${Math.round(acc)} m).`, 'success');
+      AppActions.notify(`Corner ${walk.points.filter(p => p.corner).length} marked (±${Math.round(point.acc)} m).`, 'success');
+    }
+
+    /**
+     * "Mark corner here": collects fixes while the walker stands still and saves their weighted average once enough
+     * are within WALK_CORNER_TARGET_M. After WALK_CORNER_MAX_MS it asks whether to keep the best it got.
+     * Tapping the button again while it waits cancels the corner.
+     */
+    async function markWalkCorner() {
+      if (walk.sampling) {
+        walk.cornerCancelled = true;
+        return;
+      }
+      if (walk.paused) return;
+      walk.sampling = walk.fix && Date.now() - walk.fix.time < 2000 ? [walk.fix] : [];
+      walk.cornerCancelled = false;
+      const started = Date.now();
+      setCornerButton('Hold still...', true);
+      renderWalkCard();
+
+      const outcome = await new Promise(resolve => {
+        const timer = setInterval(() => {
+          const elapsed = Date.now() - started;
+          const good = walk.sampling.filter(f => f.acc <= WALK_CORNER_TARGET_M);
+          const best = walk.sampling.length ? Math.min(...walk.sampling.map(f => f.acc)) : null;
+          const finish = result => { clearInterval(timer); resolve(result); };
+          if (walk.cornerCancelled || !walk.active) return finish('cancelled');
+          if ((good.length >= 3 && elapsed >= WALK_CORNER_MIN_MS) || (good.length >= 1 && elapsed >= WALK_CORNER_SETTLE_MS)) {
+            return finish('good');
+          }
+          if (elapsed >= WALK_CORNER_MAX_MS) return finish('timeout');
+          const seconds = Math.ceil((WALK_CORNER_MAX_MS - elapsed) / 1000);
+          setCornerButton(best === null ? `Waiting for GPS... ${seconds}s` : `Hold still... ±${Math.round(best)} m · ${seconds}s`, true);
+        }, 250);
+      });
+
+      const samples = walk.sampling || [];
+      walk.sampling = null;
+      setCornerButton('', false);
+      renderWalkCard();
+      if (outcome === 'cancelled' || !walk.active) return;
+
+      if (outcome === 'good') {
+        saveWalkCorner(averageWalkFixes(samples.filter(f => f.acc <= WALK_CORNER_TARGET_M)));
+        return;
+      }
+
+      // Timed out: offer the best it reached, if it is usable at all.
+      const usable = samples.filter(f => f.acc <= WALK_CORNER_MAX_ACCURACY_M);
+      if (!usable.length) {
+        AppActions.notify(samples.length
+          ? `The GPS stayed weaker than ±${WALK_CORNER_MAX_ACCURACY_M} m here. Step into the open and try again.`
+          : 'No GPS position came in. Check that location is on, then try again.', 'error');
+        return;
+      }
+      const bestAcc = Math.min(...usable.map(f => f.acc));
+      const keep = averageWalkFixes(usable.filter(f => f.acc <= bestAcc + 3));
+      const confirmed = await AppActions.confirm({
+        title: `Use this corner at ±${Math.round(keep.acc)} m?`,
+        message: `The GPS did not get within ±${WALK_CORNER_TARGET_M} m in ${WALK_CORNER_MAX_MS / 1000} seconds. Use the best position it reached, or cancel and try again from a more open spot.`,
+        confirmLabel: 'Use it',
+      });
+      if (confirmed && walk.active) saveWalkCorner(keep);
     }
 
     function addWalkPhoto(file) {
@@ -452,6 +526,13 @@
         const file = walkEls.photoInput.files?.[0];
         walkEls.photoInput.value = '';
         if (file) addWalkPhoto(file);
+      });
+      walkEls.accuracyLimit?.addEventListener('change', () => {
+        const value = Number(walkEls.accuracyLimit.value);
+        walk.maxAccuracy = WALK_ACCURACY_CHOICES.includes(value) ? value : WALK_DEFAULT_ACCURACY_M;
+        try { localStorage.setItem(WALK_ACCURACY_KEY, String(walk.maxAccuracy)); } catch (e) { /* unavailable */ }
+        saveWalkToStorage();
+        renderWalkCard();
       });
       walkEls.auto.addEventListener('change', () => {
         saveWalkToStorage();

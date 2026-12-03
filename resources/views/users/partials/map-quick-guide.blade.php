@@ -44,6 +44,7 @@
             'steps' => $isExpertGuide
                 ? [
                     '<i class="bi bi-pentagon"></i> <strong>Draw area</strong> or <i class="bi bi-file-earmark-arrow-up"></i> <strong>Import shapefile</strong>. Yours are approved right away.',
+                    'On site? <i class="bi bi-person-walking"></i> <strong>Walk boundary</strong> traces it from your phone\'s GPS.',
                     'Click a pending area, then <strong>Approve</strong> or <strong>Reject</strong> (say what to fix).',
                     '<i class="bi bi-bounding-box-circles"></i> <strong>Edit Delineation</strong>: a <strong>Correction</strong>, or an <strong>Observed change</strong> for that year.',
                     '<strong>Save</strong> when you\'re done.',
@@ -53,6 +54,7 @@
                     '<i class="bi bi-pentagon"></i> <strong>Draw area</strong> and click along the mangroves\' edge.',
                     'Click the first point or double-click to finish. <kbd>Esc</kbd> cancels.',
                     'Have a shapefile? <i class="bi bi-file-earmark-arrow-up"></i> <strong>Import shapefile</strong> (a .zip).',
+                    'On site? <i class="bi bi-person-walking"></i> <strong>Walk boundary</strong>: walk the edge with your phone, or <strong>Mark corner here</strong> at each corner, then <strong>Finish</strong>.',
                     'Choose the <strong>genus</strong>, add notes, then <strong>Save delineation</strong>. An expert reviews it.',
                     'Rejected? Open it and <strong>Revise rejected delineation</strong> within 7 days.',
                     $refreshStep,

@@ -124,6 +124,7 @@
                 'points' => [
                     '<strong>Correction</strong>: you only fix how it was drawn.',
                     '<strong>Observed change</strong>: the mangroves really grew or shrank. It becomes that year\'s entry in <em>Changes over time</em>.',
+                    'In the field, <strong>Walk boundary</strong> on Delineate traces a new area from your phone\'s GPS.',
                 ],
             ],
             [
@@ -169,6 +170,17 @@
                     'Click <strong>Draw area</strong>, then click along the edge of the mangroves.',
                     'Click the first point to finish, or <strong>Import shapefile</strong> if you have one.',
                     'Choose the <strong>genus</strong>, add notes, then <strong>Save delineation</strong>.',
+                ],
+                'link' => [route('delineate'), 'Go to Delineate'],
+            ],
+            [
+                'icon' => 'bi-person-walking',
+                'title' => 'Or walk the boundary',
+                'text' => 'At the mangroves, your phone\'s GPS can draw the area for you on <strong>Delineate</strong>.',
+                'points' => [
+                    'Tap <strong>Walk boundary</strong> and walk along the edge. Points are added as you go.',
+                    'Stand still and tap <strong>Mark corner here</strong> for an exact corner.',
+                    '<strong>Photo here</strong> adds a field photo. Then <strong>Finish</strong>, choose the genus and save.',
                 ],
                 'link' => [route('delineate'), 'Go to Delineate'],
             ],

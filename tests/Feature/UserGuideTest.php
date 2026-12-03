@@ -65,7 +65,8 @@ class UserGuideTest extends TestCase
             ->assertOk()
             ->assertSee('Import shapefile')
             ->assertSee('Send to Drone Imagery')
-            ->assertSee('Mangrove 400-ft View')
+            ->assertSee('Mangrove View')
+            ->assertSee('Walk the boundary with your phone')
             ->assertDontSee('JPEG only (Roboflow)')
             ->assertSee(route('tile-explorer.page'), false);
     }
