@@ -11,6 +11,33 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.json">
   <title>MangroveMap — Mangrove Mapping & Monitoring System</title>
+  @php
+    $seoDescription = 'MangroveMap is a Web GIS platform for mapping the mangrove forests of Southern Leyte, Philippines: residents draw mangrove areas, experts review them, and drone imagery is classified by AI for conservation and restoration planning.';
+  @endphp
+  {{-- Search engines and link previews (Facebook, Messenger, X). --}}
+  <meta name="description" content="{{ $seoDescription }}">
+  <link rel="canonical" href="{{ url('/') }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MangroveMap">
+  <meta property="og:title" content="MangroveMap — Mangrove Mapping & Monitoring System">
+  <meta property="og:description" content="{{ $seoDescription }}">
+  <meta property="og:url" content="{{ url('/') }}">
+  <meta property="og:image" content="{{ asset('images/mangrove-login.jpg') }}">
+  <meta property="og:locale" content="en_PH">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+    {!! json_encode([
+        '@context' => 'https://schema.org',
+        '@type' => 'WebApplication',
+        'name' => 'MangroveMap',
+        'url' => url('/'),
+        'description' => $seoDescription,
+        'applicationCategory' => 'Mapping',
+        'operatingSystem' => 'Web browser',
+        'areaServed' => 'Southern Leyte, Philippines',
+        'image' => asset('icon-512.png'),
+    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}
+  </script>
   <link rel="icon" type="image/png" href="/favicon-round.png" />
   
   <!-- Leaflet GIS & Libraries -->

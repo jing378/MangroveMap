@@ -30,6 +30,8 @@ php artisan mangroves:accuracy [--markdown=report.md] [--csv=cases.csv]   # AI a
 php artisan mangroves:accuracy --predicted=a.geojson --reference=b.geojson  # score any two GeoJSON files
 ```
 
+Production: an Ubuntu 24.04 VPS at https://mangrovemap.tech, built with `deploy/setup-server.sh` (system) and `deploy/first-deploy.sh` (app); after pushing to main run `bash /var/www/mangrovemap/deploy/deploy.sh` on the server. There, GDAL runs from the PATH (`GDAL_PYTHON=/usr/bin/python3`), `ML_PYTHON` is `ml/.venv/bin/python`, and Supervisor runs the two queue workers. Search engines: `public/robots.txt` and the `sitemap` route (public pages only); the landing page carries the description and link-preview tags.
+
 ML environment: `ml/.venv` (from `ml/requirements.txt`). `config/ml.php` automatically uses `ml/.venv/Scripts/python.exe` if it exists. Otherwise set `ML_PYTHON`.
 
 ## Architecture

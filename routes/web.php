@@ -162,6 +162,23 @@ Route::get('/', function () {
 
 Route::view('/terms', 'terms')->name('terms');
 
+// For search engines (robots.txt points here): only the public pages; everything else needs a login.
+Route::get('/sitemap.xml', function () {
+    $pages = [
+        ['loc' => route('index'), 'priority' => '1.0'],
+        ['loc' => route('register'), 'priority' => '0.6'],
+        ['loc' => route('login'), 'priority' => '0.5'],
+        ['loc' => route('terms'), 'priority' => '0.3'],
+    ];
+    $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n"
+        .'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";
+    foreach ($pages as $page) {
+        $xml .= '  <url><loc>'.e($page['loc']).'</loc><priority>'.$page['priority'].'</priority></url>'."\n";
+    }
+
+    return response($xml.'</urlset>'."\n", 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
+})->name('sitemap');
+
 // Landing page map: tiles of published (expert-approved) drone imagery only.
 Route::get('/imagery/{layerId}/tiles/{z}/{x}/{y}', [DroneImageryController::class, 'publicTile'])
     ->whereNumber(['layerId', 'z', 'x', 'y'])
