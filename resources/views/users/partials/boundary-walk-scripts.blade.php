@@ -185,11 +185,15 @@
       else if (walk.sampling) state = 'Marking corner';
       else if (walk.fix && walk.fix.acc > walk.maxAccuracy) state = 'Waiting for better GPS';
       else if (walk.fix) {
+        // Walking / standing still comes from walkIsMoving; null = not known yet (the first few seconds).
         recording = !!els.auto.checked && walk.moving !== false;
-        state = !els.auto.checked ? 'Mark each corner' : (walk.moving === false ? 'Standing still' : 'Recording');
+        if (walk.moving === true) state = els.auto.checked ? 'Walking... recording' : 'Walking...';
+        else if (walk.moving === false) state = 'Standing still';
+        else state = els.auto.checked ? 'Recording' : 'Mark each corner';
       }
       els.state.textContent = state;
       els.state.classList.toggle('is-recording', recording);
+      els.state.classList.toggle('is-still', state === 'Standing still');
 
       const acc = walk.fix?.acc;
       els.accuracy.textContent = acc == null ? '-' : `±${Math.round(acc)} m`;

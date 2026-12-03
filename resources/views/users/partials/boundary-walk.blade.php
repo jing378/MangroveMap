@@ -69,6 +69,21 @@
     animation: walkBlink 1.2s ease-in-out infinite;
   }
 
+  .walk-state.is-still {
+    background: var(--bg-fff4e0, #fff4e0);
+    color: var(--fg-b45309, #b45309);
+  }
+
+  .walk-state.is-still::before {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 5px;
+    border-radius: 2px;
+    background: #b45309;
+  }
+
   @keyframes walkBlink {
     50% { opacity: 0.25; }
   }
