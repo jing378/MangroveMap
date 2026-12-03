@@ -180,7 +180,7 @@
                 'points' => [
                     'Tap <strong>Walk boundary</strong>, then <strong>Start walking</strong> at your first corner. Points are added as you go.',
                     'Stand still and tap <strong>Mark corner here</strong> for an exact corner.',
-                    '<strong>Photo here</strong> adds a field photo. Then <strong>Finish</strong>, choose the genus and save.',
+                    '<strong>Photo here</strong> adds a field photo. Back at the start, tap <strong>Stop</strong>, then <strong>Use this boundary</strong>, choose the genus and save.',
                 ],
                 'link' => [route('delineate'), 'Go to Delineate'],
             ],

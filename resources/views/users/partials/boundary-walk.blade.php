@@ -177,6 +177,14 @@
     font-weight: 800;
   }
 
+  .walk-card .walk-stop,
+  .walk-card .walk-discard {
+    background: var(--bg-fdf0ee, #fdf0ee);
+    border: 1px solid var(--bd-e8b8b0, #e8b8b0);
+    color: var(--fg-d04030, #d04030);
+    font-weight: 700;
+  }
+
   .walk-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -294,9 +302,17 @@
   <div class="walk-actions-secondary">
     <button type="button" class="btn panel-btn" id="walkPauseBtn"><i class="bi bi-pause-fill"></i> <span>Pause</span></button>
     <button type="button" class="btn panel-btn" id="walkUndoBtn" disabled><i class="bi bi-arrow-counterclockwise"></i> Undo point</button>
-    <button type="button" class="btn btn-g" id="walkFinishBtn" disabled><i class="bi bi-check2-circle"></i> Finish</button>
+    <button type="button" class="btn walk-stop" id="walkStopBtn"><i class="bi bi-stop-fill"></i> Stop</button>
   </div>
+  </div>
+  {{-- After Stop: the GPS is off; use the walked shape, go on walking, or throw it away. --}}
+  <div id="walkStopped" hidden>
+    <button type="button" class="btn btn-g walk-start" id="walkFinishBtn" disabled><i class="bi bi-check2-circle"></i> Use this boundary</button>
+    <div class="walk-actions" style="margin-top:6px;">
+      <button type="button" class="btn panel-btn" id="walkContinueBtn"><i class="bi bi-play-fill"></i> Continue walking</button>
+      <button type="button" class="btn walk-discard" id="walkDiscardBtn"><i class="bi bi-trash"></i> Discard</button>
+    </div>
   </div>
   <div class="walk-photos" id="walkPhotos" hidden></div>
-  <p class="walk-note" id="walkNote">Keep this page open with the screen on while you walk. Finish closes the shape back to where you started.</p>
+  <p class="walk-note" id="walkNote">Keep this page open with the screen on while you walk. Press Stop when you are back where you started.</p>
 </section>

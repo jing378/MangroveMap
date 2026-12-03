@@ -822,11 +822,12 @@
                 averaged position. If it can't get there in 30 seconds, it asks whether to use the best it reached. Turn
                 <strong>Trace as I walk</strong> off to map an area corner by corner. Tap the button again to cancel.</li>
             <li><strong>Photo here</strong> takes a field photo where you stand; it is added to the area under <em>Field photos</em> when you save.</li>
-            <li>Tap <strong>Finish</strong>. The shape closes back to where you started and becomes an area like a drawn one: check it against
+            <li>Back where you started, tap <strong>Stop</strong> (the GPS turns off), then <strong>Use this boundary</strong>, or
+                <strong>Continue walking</strong> if you missed a stretch, or <strong>Discard</strong>. The shape closes back to where you started and becomes an area like a drawn one: check it against
                 the imagery, choose the genus, and save.</li>
         </ol>
         <div class="guide-tip"><i class="bi bi-phone"></i><strong>Keep the page open with the screen on.</strong> A locked phone stops
-            sending its position. If the page closes, the walk comes back paused the next time you open Delineate (photos not saved yet
+            sending its position. If the page closes, the walk comes back stopped the next time you open Delineate (photos not saved yet
             are lost). Turn off battery saver and turn on precise location for the best accuracy.</div>
 
         <h3>Field photos</h3>
@@ -1155,6 +1156,13 @@
             <p>The GPS isn't accurate enough yet for the limit you chose. Move away from buildings and thick canopy, wait a minute, or
                 choose <strong>±20 m</strong>. On a laptop it rarely works: use your phone. Location also needs the site's secure (https)
                 address and location access allowed for it.</p>
+        </details>
+        <details>
+            <summary>The blue dot moves even though I'm standing still.</summary>
+            <p>That is GPS drift: every reading has a few metres of error, so the position wanders inside the light-blue accuracy circle,
+                most of all in the first minute and near buildings or trees. The dot shows an average of the last few readings to keep it
+                steady, and no points are added while the phone says you are standing still (the card then shows <em>Standing still</em>).
+                If a stray point does appear, tap <strong>Undo point</strong>.</p>
         </details>
         <details>
             <summary>My shapefile won't import.</summary>

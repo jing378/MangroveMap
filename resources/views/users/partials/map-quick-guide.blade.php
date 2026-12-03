@@ -54,7 +54,7 @@
                     '<i class="bi bi-pentagon"></i> <strong>Draw area</strong> and click along the mangroves\' edge.',
                     'Click the first point or double-click to finish. <kbd>Esc</kbd> cancels.',
                     'Have a shapefile? <i class="bi bi-file-earmark-arrow-up"></i> <strong>Import shapefile</strong> (a .zip).',
-                    'On site? <i class="bi bi-person-walking"></i> <strong>Walk boundary</strong>, then <strong>Start walking</strong>: walk the edge with your phone, or <strong>Mark corner here</strong> at each corner, then <strong>Finish</strong>.',
+                    'On site? <i class="bi bi-person-walking"></i> <strong>Walk boundary</strong>, then <strong>Start walking</strong>: walk the edge with your phone, or <strong>Mark corner here</strong> at each corner, then <strong>Stop</strong> and <strong>Use this boundary</strong>.',
                     'Choose the <strong>genus</strong>, add notes, then <strong>Save delineation</strong>. An expert reviews it.',
                     'Rejected? Open it and <strong>Revise rejected delineation</strong> within 7 days.',
                     $refreshStep,

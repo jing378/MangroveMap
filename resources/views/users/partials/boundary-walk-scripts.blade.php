@@ -4,11 +4,18 @@
          accuracy is within the limit picked on the card (walk.maxAccuracy: ±5, ±10 or ±20 m, remembered per browser);
          "Mark corner here" keeps averaging fixes until they are within WALK_CORNER_TARGET_M (or asks after
          WALK_CORNER_MAX_MS whether to use the best it got).
-         Finish turns the points into an unsaved area (source 'gps') like a hand-drawn one. The points are kept in
+         Stop ends the recording (GPS off); "Use this boundary" (finishWalk) then turns the points into an unsaved area (source 'gps') like a hand-drawn one. The points are kept in
          localStorage while walking, so a closed tab or a reload continues the walk (paused). Photos taken during the
          walk ("Photo here") stay in this page (by walk_id) and are uploaded with the phone's position once the
          delineation is saved (uploadWalkPhotos, called by persistDelineation). --}}
     const WALK_STEP_M = 5;
+    // GPS drift: readings wander a few metres while the phone stands still. The dot shows the average of the
+    // recent readings (WALK_SMOOTH_FIXES within WALK_SMOOTH_MS), and a traced point needs the phone to be moving:
+    // its reported speed at least WALK_MOVING_SPEED (m/s; a slow walk is ~0.8) when it reports one, and a step
+    // longer than the full accuracy.
+    const WALK_SMOOTH_FIXES = 6;
+    const WALK_SMOOTH_MS = 12000;
+    const WALK_MOVING_SPEED = 0.5;
     const WALK_ACCURACY_CHOICES = [5, 10, 20];
     const WALK_DEFAULT_ACCURACY_M = 10;
     const WALK_ACCURACY_KEY = 'mangrovemap.boundary-walk-accuracy';
@@ -33,13 +40,17 @@
       maxAccuracy: storedWalkAccuracy(),
       active: false,
       started: false, // nothing is recorded before Start walking
+      stopped: false, // Stop: the GPS is off and the card offers Use this boundary / Continue / Discard
       paused: false,
       walkId: null,
       startedAt: null,
       points: [], // { lat, lng, acc, corner }
       photos: [], // { file, lat, lng, url }
       watchId: null,
-      fix: null, // latest { lat, lng, acc, time }
+      fix: null, // latest { lat, lng, acc, time, speed }
+      recent: [], // the last few fixes, averaged into `shown`
+      shown: null, // where the dot is drawn: the smoothed position { lat, lng, acc }
+      moving: null, // true / false from the phone's speed, null when it doesn't report one
       sampling: null, // fixes collected by "Mark corner here"
       cornerCancelled: false,
       centred: false,
@@ -52,6 +63,10 @@
       startBtn: document.getElementById('walkBoundaryBtn'),
       begin: document.getElementById('walkStartBtn'),
       controls: document.getElementById('walkControls'),
+      stoppedPanel: document.getElementById('walkStopped'),
+      stop: document.getElementById('walkStopBtn'),
+      resume: document.getElementById('walkContinueBtn'),
+      discard: document.getElementById('walkDiscardBtn'),
       state: document.getElementById('walkState'),
       accuracy: document.getElementById('walkAccuracy'),
       points: document.getElementById('walkPoints'),
@@ -105,7 +120,7 @@
         L.polyline(coords, { color: '#1a73e8', weight: 4, opacity: 0.95, interactive: false }).addTo(walk.layer);
       }
       if (coords.length > 2) {
-        // How Finish will close the shape.
+        // How "Use this boundary" will close the shape.
         L.polyline([coords[coords.length - 1], coords[0]], {
           color: '#1a73e8', weight: 2, dashArray: '6 6', opacity: 0.8, interactive: false,
         }).addTo(walk.layer);
@@ -128,11 +143,11 @@
           keyboard: false,
         }).addTo(walk.layer);
       });
-      if (walk.fix) {
-        L.circle([walk.fix.lat, walk.fix.lng], {
-          radius: walk.fix.acc, color: '#1a73e8', weight: 1, fillOpacity: 0.1, interactive: false,
+      if (walk.shown) {
+        L.circle([walk.shown.lat, walk.shown.lng], {
+          radius: walk.shown.acc, color: '#1a73e8', weight: 1, fillOpacity: 0.1, interactive: false,
         }).addTo(walk.layer);
-        L.circleMarker([walk.fix.lat, walk.fix.lng], {
+        L.circleMarker([walk.shown.lat, walk.shown.lng], {
           radius: 8, color: '#ffffff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1, interactive: false,
         }).addTo(walk.layer);
       }
@@ -144,12 +159,13 @@
       let state = 'Waiting for GPS...';
       let recording = false;
       if (!walk.started) state = walk.fix ? 'Ready to start' : 'Waiting for GPS...';
+      else if (walk.stopped) state = 'Stopped';
       else if (walk.paused) state = 'Paused';
       else if (walk.sampling) state = 'Marking corner';
       else if (walk.fix && walk.fix.acc > walk.maxAccuracy) state = 'Waiting for better GPS';
       else if (walk.fix) {
-        recording = !!els.auto.checked;
-        state = recording ? 'Recording' : 'Mark each corner';
+        recording = !!els.auto.checked && walk.moving !== false;
+        state = !els.auto.checked ? 'Mark each corner' : (walk.moving === false ? 'Standing still' : 'Recording');
       }
       els.state.textContent = state;
       els.state.classList.toggle('is-recording', recording);
@@ -170,7 +186,8 @@
       els.undo.disabled = count === 0;
       els.finish.disabled = count < 3;
       els.begin.hidden = walk.started;
-      els.controls.hidden = !walk.started;
+      els.controls.hidden = !walk.started || walk.stopped;
+      els.stoppedPanel.hidden = !walk.stopped;
       els.corner.disabled = walk.paused;
       els.photo.disabled = walk.paused;
 
@@ -185,15 +202,21 @@
         });
       }
 
-      let note = 'Keep this page open with the screen on while you walk. Finish closes the shape back to where you started.';
+      let note = 'Keep this page open with the screen on while you walk. Press Stop when you are back where you started.';
       let warning = false;
-      if (!walk.started) {
+      if (walk.stopped) {
+        note = count < 3
+          ? 'Recording is stopped. Walk at least three points apart (Continue walking) to make a boundary, or Discard.'
+          : 'Recording is stopped and the GPS is off. Use this boundary closes the shape back to where you started.';
+      } else if (!walk.started) {
         note = walk.fix && walk.fix.acc > walk.maxAccuracy
           ? `The GPS is off by about ${Math.round(walk.fix.acc)} m. Wait in the open until it is within ±${walk.maxAccuracy} m, then press Start walking at your first corner.`
           : 'Stand at your starting point and press Start walking. Nothing is recorded until then.';
         warning = !!walk.fix && walk.fix.acc > walk.maxAccuracy;
       } else if (walk.sampling) {
         note = `Stand still at the corner. It is saved once the GPS is within ±${WALK_CORNER_TARGET_M} m. Tap the button again to cancel.`;
+      } else if (walk.started && !walk.paused && els.auto.checked && walk.moving === false && walk.fix && walk.fix.acc <= walk.maxAccuracy) {
+        note = 'You are standing still, so no points are added (the dot may still wander a little: that is normal GPS drift). Points are added again as you walk.';
       } else if (walk.fix && walk.fix.acc > walk.maxAccuracy) {
         note = `The GPS is off by about ${Math.round(walk.fix.acc)} m, more than the ±${walk.maxAccuracy} m you chose, so no points are added. Move into the open or wait a moment.`;
         warning = true;
@@ -214,27 +237,48 @@
       saveWalkToStorage();
     }
 
+    /** Weighted average (1 / accuracy squared) of fixes, with the best accuracy among them. */
+    function averageFixes(fixes) {
+      let sumW = 0, lat = 0, lng = 0;
+      fixes.forEach(f => {
+        const w = 1 / (f.acc * f.acc);
+        sumW += w;
+        lat += f.lat * w;
+        lng += f.lng * w;
+      });
+      return { lat: lat / sumW, lng: lng / sumW, acc: Math.min(...fixes.map(f => f.acc)) };
+    }
+
     function onWalkPosition(position) {
+      const speed = position.coords.speed;
       const fix = {
         lat: position.coords.latitude,
         lng: position.coords.longitude,
         acc: Math.max(1, position.coords.accuracy || 999),
         time: position.timestamp || Date.now(),
+        speed: Number.isFinite(speed) && speed >= 0 ? speed : null,
       };
       walk.fix = fix;
       if (walk.sampling) walk.sampling.push(fix);
 
+      // Moving or standing still: from the phone's own speed when it gives one (null = unknown).
+      walk.moving = fix.speed === null ? null : fix.speed >= WALK_MOVING_SPEED;
+      walk.recent = walk.recent.filter(f => fix.time - f.time <= WALK_SMOOTH_MS).concat(fix).slice(-WALK_SMOOTH_FIXES);
+      // Walking: follow the newest readings closely, so the dot doesn't lag behind. Standing: average them all.
+      walk.shown = averageFixes(walk.moving ? walk.recent.slice(-2) : walk.recent);
+
       if (!walk.centred) {
         walk.centred = true;
-        mainMap.setView([fix.lat, fix.lng], Math.max(mainMap.getZoom(), 18));
-      } else if (!mainMap.getBounds().pad(-0.15).contains([fix.lat, fix.lng])) {
-        mainMap.panTo([fix.lat, fix.lng]);
+        mainMap.setView([walk.shown.lat, walk.shown.lng], Math.max(mainMap.getZoom(), 18));
+      } else if (!mainMap.getBounds().pad(-0.15).contains([walk.shown.lat, walk.shown.lng])) {
+        mainMap.panTo([walk.shown.lat, walk.shown.lng]);
       }
 
-      if (walk.started && !walk.paused && !walk.sampling && walkEls.auto.checked && fix.acc <= walk.maxAccuracy) {
+      if (walk.started && !walk.paused && !walk.sampling && walkEls.auto.checked && fix.acc <= walk.maxAccuracy
+        && walk.moving !== false) {
         const last = walk.points[walk.points.length - 1];
-        // A step must beat the noise as well as WALK_STEP_M, or standing still draws a scribble.
-        if (!last || walkDistanceM(last, fix) >= Math.max(WALK_STEP_M, fix.acc * 0.6)) {
+        // The step must be longer than the GPS's own error as well as WALK_STEP_M, or drift draws a scribble.
+        if (!last || walkDistanceM(last, fix) >= Math.max(WALK_STEP_M, fix.acc)) {
           addWalkPoint({ lat: fix.lat, lng: fix.lng, acc: Math.round(fix.acc), corner: false });
         }
       }
@@ -296,13 +340,18 @@
       if (!document.getElementById('delineationToolbar')?.classList.contains('active')) window.showEditMode();
       window.closeRightPanel?.();
       walk.active = true;
-      walk.started = !!saved; // a walk brought back after a reload was already started (and comes back paused)
-      walk.paused = !!saved;
+      // A walk brought back after a reload was started already: it comes back stopped, GPS off, until Continue.
+      walk.started = !!saved;
+      walk.stopped = !!saved;
+      walk.paused = false;
       walk.walkId = saved?.walkId || `walk-${Date.now()}`;
       walk.startedAt = saved?.startedAt || new Date().toISOString();
       walk.points = Array.isArray(saved?.points) ? saved.points.filter(p => Number.isFinite(p?.lat) && Number.isFinite(p?.lng)) : [];
       walk.photos = [];
       walk.fix = null;
+      walk.recent = [];
+      walk.shown = null;
+      walk.moving = null;
       walk.sampling = null;
       walk.centred = walk.points.length > 0;
       if (saved) walkEls.auto.checked = saved.auto !== false;
@@ -312,7 +361,7 @@
       walkEls.card.hidden = false;
       walkEls.startBtn?.classList.add('active');
       if (walk.points.length) mainMap.fitBounds(L.latLngBounds(walkCoords()), { padding: [60, 60], maxZoom: 19 });
-      startWalkWatch();
+      if (!walk.stopped) startWalkWatch();
       renderWalk();
       return true;
     }
@@ -322,9 +371,13 @@
       walk.photos.forEach(photo => URL.revokeObjectURL(photo.url));
       walk.active = false;
       walk.started = false;
+      walk.stopped = false;
       walk.points = [];
       walk.photos = [];
       walk.fix = null;
+      walk.recent = [];
+      walk.shown = null;
+      walk.moving = null;
       walk.sampling = null;
       walk.layer.clearLayers();
       walk.layer.remove();
@@ -343,14 +396,7 @@
     }
 
     function averageWalkFixes(fixes) {
-      let sumW = 0, lat = 0, lng = 0;
-      fixes.forEach(f => {
-        const w = 1 / (f.acc * f.acc);
-        sumW += w;
-        lat += f.lat * w;
-        lng += f.lng * w;
-      });
-      return { lat: lat / sumW, lng: lng / sumW, acc: Math.min(...fixes.map(f => f.acc)) };
+      return averageFixes(fixes);
     }
 
     function saveWalkCorner(point) {
@@ -554,10 +600,11 @@
       walkEls.begin.addEventListener('click', () => {
         walk.started = true;
         walk.paused = false;
-        // The first point is where they stand, when the GPS is good enough (auto-trace adds it on the next fix too).
+        // The first point is where they stand (the steadied position), when the GPS is good enough.
         const fix = walk.fix;
-        if (walkEls.auto.checked && fix && fix.acc <= walk.maxAccuracy && Date.now() - fix.time < 5000) {
-          addWalkPoint({ lat: fix.lat, lng: fix.lng, acc: Math.round(fix.acc), corner: false });
+        const here = walk.shown;
+        if (walkEls.auto.checked && fix && here && fix.acc <= walk.maxAccuracy && Date.now() - fix.time < 5000) {
+          addWalkPoint({ lat: here.lat, lng: here.lng, acc: Math.round(fix.acc), corner: false });
         }
         renderWalk();
         walkEls.corner.focus();
@@ -573,7 +620,27 @@
         renderWalk();
       });
       walkEls.finish.addEventListener('click', finishWalk);
-      walkEls.close.addEventListener('click', async () => {
+      // Stop: ends the recording (GPS off, any corner being marked is cancelled) and asks what to do with the walk.
+      walkEls.stop.addEventListener('click', () => {
+        if (walk.sampling) walk.cornerCancelled = true;
+        walk.stopped = true;
+        walk.paused = false;
+        stopWalkWatch();
+        walk.fix = null;
+        walk.recent = [];
+        walk.shown = null;
+        walk.moving = null;
+        saveWalkToStorage();
+        renderWalk();
+        walkEls.finish.focus();
+      });
+      walkEls.resume.addEventListener('click', () => {
+        walk.stopped = false;
+        walk.paused = false;
+        startWalkWatch();
+        renderWalk();
+      });
+      const discardWalk = async () => {
         if (walk.points.length || walk.photos.length) {
           const confirmed = await AppActions.confirm({
             title: 'Discard this walk?',
@@ -584,15 +651,17 @@
           if (!confirmed) return;
         }
         closeWalk();
-      });
+      };
+      walkEls.close.addEventListener('click', discardWalk);
+      walkEls.discard.addEventListener('click', discardWalk);
 
-      // A walk that was going when the page closed comes back, paused, so the walker picks up where they were.
+      // A walk that was going when the page closed comes back, stopped, so the walker picks up where they were.
       try {
         const saved = JSON.parse(localStorage.getItem(WALK_STORAGE_KEY) || 'null');
         if (saved && Array.isArray(saved.points) && saved.points.length) {
           setTimeout(() => {
             if (openWalk(saved)) {
-              AppActions.notify(`Your walk is back (${saved.points.length} points). Press Resume to continue.`);
+              AppActions.notify(`Your walk is back (${saved.points.length} points). Continue walking, or use it as the boundary.`);
             }
           }, 0);
         }
