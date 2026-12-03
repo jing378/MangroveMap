@@ -164,7 +164,8 @@ Geotagged photos from the site, shown in the map's details panel and as camera p
 - **`PATCH /delineations/{delineation}/photos/{photo}`** body: `caption` and/or `latitude` + `longitude` (both, or both null to clear the location). A location set here is `manual`. Returns `{"photo": {...}}`.
 - **`DELETE /delineations/{delineation}/photos/{photo}`** deletes the photo and its files.
 - **`GET /delineations/{delineation}/photos/{photo}/image`** (`?size=thumb` for the thumbnail) serves the JPEG. A photo of another delineation is `404`.
-- Deleting the delineation deletes its photos.
+- A resident's photos on their own delineation notify experts (`DelineationPhotosAdded`, bell + push): every expert while it is pending, the expert who rejected or approved it otherwise. Photos from the same person on the same area within 30 minutes update one unread notification ("added 5 field photos"). Experts' own photos notify nobody.
+- Deleting the delineation deletes its photos and those notifications.
 
 ## Planting recommendations (experts)
 

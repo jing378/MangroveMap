@@ -178,7 +178,7 @@
                 'title' => 'Or walk the boundary',
                 'text' => 'At the mangroves, your phone\'s GPS can draw the area for you on <strong>Delineate</strong>.',
                 'points' => [
-                    'Tap <strong>Walk boundary</strong> and walk along the edge. Points are added as you go.',
+                    'Tap <strong>Walk boundary</strong>, then <strong>Start walking</strong> at your first corner. Points are added as you go.',
                     'Stand still and tap <strong>Mark corner here</strong> for an exact corner.',
                     '<strong>Photo here</strong> adds a field photo. Then <strong>Finish</strong>, choose the genus and save.',
                 ],

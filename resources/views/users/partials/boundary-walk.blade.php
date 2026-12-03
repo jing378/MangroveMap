@@ -170,6 +170,13 @@
     color: var(--fg-b45309, #b45309);
   }
 
+  .walk-card .walk-start {
+    width: 100%;
+    padding: 12px;
+    font-size: 14px;
+    font-weight: 800;
+  }
+
   .walk-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -275,6 +282,10 @@
       <option value="20">±20 m (under heavy canopy)</option>
     </select>
   </label>
+  {{-- Nothing is recorded until Start: the card first only shows the GPS accuracy, so the walker can wait for a
+       good signal and stand at the first corner. --}}
+  <button type="button" class="btn btn-g walk-start" id="walkStartBtn"><i class="bi bi-play-fill"></i> Start walking</button>
+  <div id="walkControls" hidden>
   <div class="walk-actions">
     <button type="button" class="btn btn-g walk-corner" id="walkCornerBtn"><i class="bi bi-geo-alt-fill"></i> Mark corner here</button>
     <button type="button" class="btn panel-btn" id="walkPhotoBtn"><i class="bi bi-camera"></i> Photo here</button>
@@ -284,6 +295,7 @@
     <button type="button" class="btn panel-btn" id="walkPauseBtn"><i class="bi bi-pause-fill"></i> <span>Pause</span></button>
     <button type="button" class="btn panel-btn" id="walkUndoBtn" disabled><i class="bi bi-arrow-counterclockwise"></i> Undo point</button>
     <button type="button" class="btn btn-g" id="walkFinishBtn" disabled><i class="bi bi-check2-circle"></i> Finish</button>
+  </div>
   </div>
   <div class="walk-photos" id="walkPhotos" hidden></div>
   <p class="walk-note" id="walkNote">Keep this page open with the screen on while you walk. Finish closes the shape back to where you started.</p>

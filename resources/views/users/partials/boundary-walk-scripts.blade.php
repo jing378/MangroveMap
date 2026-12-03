@@ -32,6 +32,7 @@
     const walk = {
       maxAccuracy: storedWalkAccuracy(),
       active: false,
+      started: false, // nothing is recorded before Start walking
       paused: false,
       walkId: null,
       startedAt: null,
@@ -49,6 +50,8 @@
     const walkEls = {
       card: document.getElementById('walkCard'),
       startBtn: document.getElementById('walkBoundaryBtn'),
+      begin: document.getElementById('walkStartBtn'),
+      controls: document.getElementById('walkControls'),
       state: document.getElementById('walkState'),
       accuracy: document.getElementById('walkAccuracy'),
       points: document.getElementById('walkPoints'),
@@ -140,7 +143,8 @@
       const count = walk.points.length;
       let state = 'Waiting for GPS...';
       let recording = false;
-      if (walk.paused) state = 'Paused';
+      if (!walk.started) state = walk.fix ? 'Ready to start' : 'Waiting for GPS...';
+      else if (walk.paused) state = 'Paused';
       else if (walk.sampling) state = 'Marking corner';
       else if (walk.fix && walk.fix.acc > walk.maxAccuracy) state = 'Waiting for better GPS';
       else if (walk.fix) {
@@ -165,6 +169,8 @@
       els.pause.querySelector('span').textContent = walk.paused ? 'Resume' : 'Pause';
       els.undo.disabled = count === 0;
       els.finish.disabled = count < 3;
+      els.begin.hidden = walk.started;
+      els.controls.hidden = !walk.started;
       els.corner.disabled = walk.paused;
       els.photo.disabled = walk.paused;
 
@@ -181,7 +187,12 @@
 
       let note = 'Keep this page open with the screen on while you walk. Finish closes the shape back to where you started.';
       let warning = false;
-      if (walk.sampling) {
+      if (!walk.started) {
+        note = walk.fix && walk.fix.acc > walk.maxAccuracy
+          ? `The GPS is off by about ${Math.round(walk.fix.acc)} m. Wait in the open until it is within ±${walk.maxAccuracy} m, then press Start walking at your first corner.`
+          : 'Stand at your starting point and press Start walking. Nothing is recorded until then.';
+        warning = !!walk.fix && walk.fix.acc > walk.maxAccuracy;
+      } else if (walk.sampling) {
         note = `Stand still at the corner. It is saved once the GPS is within ±${WALK_CORNER_TARGET_M} m. Tap the button again to cancel.`;
       } else if (walk.fix && walk.fix.acc > walk.maxAccuracy) {
         note = `The GPS is off by about ${Math.round(walk.fix.acc)} m, more than the ±${walk.maxAccuracy} m you chose, so no points are added. Move into the open or wait a moment.`;
@@ -220,7 +231,7 @@
         mainMap.panTo([fix.lat, fix.lng]);
       }
 
-      if (!walk.paused && !walk.sampling && walkEls.auto.checked && fix.acc <= walk.maxAccuracy) {
+      if (walk.started && !walk.paused && !walk.sampling && walkEls.auto.checked && fix.acc <= walk.maxAccuracy) {
         const last = walk.points[walk.points.length - 1];
         // A step must beat the noise as well as WALK_STEP_M, or standing still draws a scribble.
         if (!last || walkDistanceM(last, fix) >= Math.max(WALK_STEP_M, fix.acc * 0.6)) {
@@ -285,6 +296,7 @@
       if (!document.getElementById('delineationToolbar')?.classList.contains('active')) window.showEditMode();
       window.closeRightPanel?.();
       walk.active = true;
+      walk.started = !!saved; // a walk brought back after a reload was already started (and comes back paused)
       walk.paused = !!saved;
       walk.walkId = saved?.walkId || `walk-${Date.now()}`;
       walk.startedAt = saved?.startedAt || new Date().toISOString();
@@ -309,6 +321,7 @@
       stopWalkWatch();
       walk.photos.forEach(photo => URL.revokeObjectURL(photo.url));
       walk.active = false;
+      walk.started = false;
       walk.points = [];
       walk.photos = [];
       walk.fix = null;
@@ -356,7 +369,7 @@
         walk.cornerCancelled = true;
         return;
       }
-      if (walk.paused) return;
+      if (walk.paused || !walk.started) return;
       walk.sampling = walk.fix && Date.now() - walk.fix.time < 2000 ? [walk.fix] : [];
       walk.cornerCancelled = false;
       const started = Date.now();
@@ -537,6 +550,17 @@
       walkEls.auto.addEventListener('change', () => {
         saveWalkToStorage();
         renderWalkCard();
+      });
+      walkEls.begin.addEventListener('click', () => {
+        walk.started = true;
+        walk.paused = false;
+        // The first point is where they stand, when the GPS is good enough (auto-trace adds it on the next fix too).
+        const fix = walk.fix;
+        if (walkEls.auto.checked && fix && fix.acc <= walk.maxAccuracy && Date.now() - fix.time < 5000) {
+          addWalkPoint({ lat: fix.lat, lng: fix.lng, acc: Math.round(fix.acc), corner: false });
+        }
+        renderWalk();
+        walkEls.corner.focus();
       });
       walkEls.pause.addEventListener('click', () => {
         walk.paused = !walk.paused;

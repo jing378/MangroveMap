@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Delineation;
 use App\Models\DelineationPhoto;
 use App\Models\User;
+use App\Notifications\DelineationPhotosAdded;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -159,6 +160,65 @@ class DelineationPhotoTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('photo.location_source', 'gps');
         $this->assertEqualsWithDelta(10.005, $withGps->json('photo.lat'), 0.0001);
+    }
+
+    private function upload(User $user, Delineation $delineation): void
+    {
+        $this->actingAs($user)
+            ->post(route('delineations.photos.store', $delineation), ['photo' => $this->photo()], ['Accept' => 'application/json'])
+            ->assertCreated();
+    }
+
+    private function photoNotifications(User $user)
+    {
+        return $user->fresh()->notifications()->where('type', DelineationPhotosAdded::class)->get();
+    }
+
+    public function test_experts_get_one_notification_per_upload_batch_from_a_resident(): void
+    {
+        $resident = User::factory()->create(['role' => 'end_user', 'name' => 'Ana Cruz']);
+        $experts = User::factory()->count(2)->create(['role' => 'expert']);
+        $delineation = $this->delineation($resident);
+
+        $this->upload($resident, $delineation);
+        $this->upload($resident, $delineation);
+        $this->upload($resident, $delineation);
+
+        foreach ($experts as $expert) {
+            $notifications = $this->photoNotifications($expert);
+            $this->assertCount(1, $notifications, 'Three photos in a row make one notification.');
+            $this->assertSame(3, $notifications->first()->data['photo_count']);
+            $this->assertSame('Ana Cruz added 3 field photos to "Creek mangroves". It is waiting for review.', $notifications->first()->data['message']);
+            $this->assertSame($delineation->id, $notifications->first()->data['delineation_id']);
+        }
+
+        // Once read, the next photo starts a new notification.
+        $experts[0]->unreadNotifications->markAsRead();
+        $this->upload($resident, $delineation);
+        $this->assertCount(2, $this->photoNotifications($experts[0]));
+        $this->assertSame(1, $this->photoNotifications($experts[0])->sortByDesc('created_at')->firstWhere('read_at', null)->data['photo_count']);
+
+        // Deleting the area removes them.
+        $delineation->delete();
+        $this->assertCount(0, $this->photoNotifications($experts[1]));
+    }
+
+    public function test_photo_notifications_go_to_the_reviewing_expert_and_not_for_experts_own_photos(): void
+    {
+        $resident = User::factory()->create(['role' => 'end_user']);
+        $reviewer = User::factory()->create(['role' => 'expert']);
+        $other = User::factory()->create(['role' => 'expert']);
+
+        $rejected = $this->delineation($resident, ['is_rejected' => true, 'rejected_by' => $reviewer->id, 'rejected_at' => now()]);
+        $this->upload($resident, $rejected);
+        $this->assertCount(1, $this->photoNotifications($reviewer));
+        $this->assertCount(0, $this->photoNotifications($other));
+
+        // An expert's own photos on a resident's area notify nobody.
+        $pending = $this->delineation($resident, ['name' => 'Pending area']);
+        $this->upload($other, $pending);
+        $this->assertCount(1, $this->photoNotifications($reviewer));
+        $this->assertCount(0, $this->photoNotifications($other));
     }
 
     public function test_who_can_see_add_and_delete_photos(): void

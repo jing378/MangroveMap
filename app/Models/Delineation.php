@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Notifications\DelineationPhotosAdded;
 use App\Notifications\DelineationSubmittedForReview;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -318,12 +319,12 @@ class Delineation extends Model
     }
 
     /**
-     * Remove expert "submitted for review" notifications for this delineation.
+     * Remove experts' "submitted for review" and "field photos added" notifications for this delineation.
      */
     public function deleteReviewNotifications(): void
     {
         DB::table('notifications')
-            ->where('type', DelineationSubmittedForReview::class)
+            ->whereIn('type', [DelineationSubmittedForReview::class, DelineationPhotosAdded::class])
             ->where('data->delineation_id', $this->id)
             ->delete();
     }

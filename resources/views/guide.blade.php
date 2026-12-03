@@ -813,7 +813,8 @@
             laptops have no GPS and only guess their position from Wi-Fi.</p>
         <ol class="guide-steps">
             <li>On <strong>Delineate</strong>, tap <i class="bi bi-person-walking"></i> <strong>Walk boundary</strong> and allow location access.
-                Wait in the open until <strong>GPS accuracy</strong> shows a few metres.</li>
+                Nothing is recorded yet: wait in the open until <strong>GPS accuracy</strong> shows a few metres, stand at your first
+                corner, then press <strong>Start walking</strong>.</li>
             <li>With <strong>Trace as I walk</strong> on, walk along the edge of the mangroves: a point is added every few metres while the GPS
                 is within the limit you chose (<strong>±10 m</strong> is recommended; <strong>±5 m</strong> is stricter, <strong>±20 m</strong>
                 is for heavy canopy).</li>

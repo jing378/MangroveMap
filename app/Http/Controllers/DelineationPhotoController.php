@@ -6,6 +6,7 @@ use App\Models\Delineation;
 use App\Models\DelineationPhoto;
 use App\Models\User;
 use App\Models\UserActivity;
+use App\Notifications\DelineationPhotosAdded;
 use App\Services\FieldPhotoProcessor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -76,6 +77,7 @@ class DelineationPhotoController extends Controller
         $photo->setRelation('delineation', $delineation);
 
         UserActivity::record($user, 'Added a field photo to: '.$delineation->name, 'Map Delineation', 'secondary', $delineation);
+        DelineationPhotosAdded::notifyExperts($delineation, $user);
 
         return response()->json([
             'photo' => $this->photoPayload($user, $photo, DelineationPhoto::ringsFromFeatures($delineation->features)),
