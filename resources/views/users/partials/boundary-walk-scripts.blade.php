@@ -16,6 +16,10 @@
     const WALK_SMOOTH_FIXES = 6;
     const WALK_SMOOTH_MS = 12000;
     const WALK_MOVING_SPEED = 0.5;
+    // A phone's first readings come from Wi-Fi and cell towers (often 50-500 m off) before the GPS locks on.
+    // Readings worse than this aren't drawn at all ("Finding your position..."), and a reading at least twice as
+    // good as the earlier ones replaces them, so the dot jumps to the right spot instead of gliding there.
+    const WALK_ROUGH_M = 100;
     const WALK_ACCURACY_CHOICES = [5, 10, 20];
     const WALK_DEFAULT_ACCURACY_M = 10;
     const WALK_ACCURACY_KEY = 'mangrovemap.boundary-walk-accuracy';
@@ -53,7 +57,8 @@
       moving: null, // true / false from the phone's speed, null when it doesn't report one
       sampling: null, // fixes collected by "Mark corner here"
       cornerCancelled: false,
-      centred: false,
+      centred: false, // the map was centred on the first usable reading
+      snapped: false, // ...and again, without animation, on the first one within the accuracy limit
       wakeLock: null,
       layer: L.layerGroup(),
     };
@@ -158,7 +163,10 @@
       const count = walk.points.length;
       let state = 'Waiting for GPS...';
       let recording = false;
-      if (!walk.started) state = !walk.fix ? 'Waiting for GPS...' : (walk.fix.acc > walk.maxAccuracy ? 'Weak GPS' : 'Ready to start');
+      if (!walk.started) {
+        state = !walk.fix ? 'Waiting for GPS...'
+          : (!walk.shown ? 'Finding your position...' : (walk.fix.acc > walk.maxAccuracy ? 'Weak GPS' : 'Ready to start'));
+      }
       else if (walk.stopped) state = 'Stopped';
       else if (walk.paused) state = 'Paused';
       else if (walk.sampling) state = 'Marking corner';
@@ -214,6 +222,8 @@
         // Starting never waits for the GPS: points simply begin once a reading is within the limit.
         note = !walk.fix
           ? 'No GPS reading yet. You can start anyway: points are added as soon as the GPS finds you.'
+          : !walk.shown
+            ? `Finding your position (about ${Math.round(walk.fix.acc)} m so far). Phones start rough and get precise within a minute or so, faster in the open with mobile data on. You can start anyway.`
           : (walk.fix.acc > walk.maxAccuracy
             ? `The GPS is off by about ${Math.round(walk.fix.acc)} m. You can start anyway: points are added once it is within ±${walk.maxAccuracy} m (or choose a wider limit above).`
             : 'Stand at your starting point and press Start walking. Nothing is recorded until then.');
@@ -268,16 +278,30 @@
 
       // Moving or standing still: from the phone's own speed when it gives one (null = unknown).
       walk.moving = fix.speed === null ? null : fix.speed >= WALK_MOVING_SPEED;
-      walk.recent = walk.recent.filter(f => fix.time - f.time <= WALK_SMOOTH_MS).concat(fix).slice(-WALK_SMOOTH_FIXES);
-      // Walking: follow the newest readings closely, so the dot doesn't lag behind. Standing: average them all.
-      walk.shown = averageFixes(walk.moving ? walk.recent.slice(-2) : walk.recent);
-
-      if (!walk.centred) {
-        walk.centred = true;
-        mainMap.setView([walk.shown.lat, walk.shown.lng], Math.max(mainMap.getZoom(), 18));
-      } else if (!mainMap.getBounds().pad(-0.15).contains([walk.shown.lat, walk.shown.lng])) {
-        mainMap.panTo([walk.shown.lat, walk.shown.lng]);
+      if (fix.acc <= WALK_ROUGH_M) {
+        // Readings much worse than this one (the rough early ones) are dropped rather than averaged in.
+        walk.recent = walk.recent
+          .filter(f => fix.time - f.time <= WALK_SMOOTH_MS && f.acc <= fix.acc * 2)
+          .concat(fix)
+          .slice(-WALK_SMOOTH_FIXES);
+        // Walking: follow the newest readings closely, so the dot doesn't lag behind. Standing: average them all.
+        walk.shown = averageFixes(walk.moving ? walk.recent.slice(-2) : walk.recent);
       }
+
+      if (walk.shown) {
+        const here = [walk.shown.lat, walk.shown.lng];
+        if (!walk.centred) {
+          walk.centred = true;
+          mainMap.setView(here, Math.max(mainMap.getZoom(), 18), { animate: false });
+        } else if (!walk.snapped && fix.acc <= walk.maxAccuracy) {
+          // The first good reading: jump there at once instead of panning across.
+          walk.snapped = true;
+          mainMap.setView(here, Math.max(mainMap.getZoom(), 18), { animate: false });
+        } else if (!mainMap.getBounds().pad(-0.15).contains(here)) {
+          mainMap.panTo(here);
+        }
+      }
+      if (fix.acc <= walk.maxAccuracy) walk.snapped = true;
 
       if (walk.started && !walk.paused && !walk.sampling && walkEls.auto.checked && fix.acc <= walk.maxAccuracy
         && walk.moving !== false) {
@@ -359,6 +383,7 @@
       walk.moving = null;
       walk.sampling = null;
       walk.centred = walk.points.length > 0;
+      walk.snapped = false;
       if (saved) walkEls.auto.checked = saved.auto !== false;
       if (WALK_ACCURACY_CHOICES.includes(Number(saved?.maxAccuracy))) walk.maxAccuracy = Number(saved.maxAccuracy);
       if (walkEls.accuracyLimit) walkEls.accuracyLimit.value = String(walk.maxAccuracy);
