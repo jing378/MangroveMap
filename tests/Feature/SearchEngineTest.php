@@ -34,8 +34,9 @@ class SearchEngineTest extends TestCase
         $response->assertSee('<meta name="description"', false);
         $response->assertSee('<link rel="canonical" href="'.url('/').'">', false);
         $response->assertSee('<meta property="og:image"', false);
-        $response->assertSee('"@type":"WebApplication"', false);
-        $response->assertSee('"@type":"WebSite","name":"MangroveMap"', false);
+        $response->assertSee('{"@context":"https://schema.org","@type":"WebSite","name":"MangroveMap"', false);
+        $response->assertSee('{"@context":"https://schema.org","@type":"WebApplication"', false);
+        $response->assertDontSee('$__contextArgs', false);
         $response->assertSee('<title>MangroveMap — Mangrove Mapping in Southern Leyte, Philippines</title>', false);
     }
 }

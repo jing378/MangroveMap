@@ -26,18 +26,19 @@
   <meta property="og:image" content="{{ asset('images/mangrove-login.jpg') }}">
   <meta property="og:locale" content="en_PH">
   <meta name="twitter:card" content="summary_large_image">
-  {{-- WebSite tells Google the site name to show above results ("MangroveMap", not the domain). --}}
-  <script type="application/ld+json">
-    {!! json_encode([
+  {{-- Structured data. Built in the PHP block below because Blade compiles a context key written in a
+       template echo as its own directive. WebSite tells Google the site name to show above results ("MangroveMap", not the domain). --}}
+  @php
+    $jsonLdFlags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG;
+    $jsonLd = [
+      [
         '@context' => 'https://schema.org',
         '@type' => 'WebSite',
         'name' => 'MangroveMap',
         'alternateName' => ['Mangrove Map', 'mangrovemap.tech'],
         'url' => url('/'),
-    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}
-  </script>
-  <script type="application/ld+json">
-    {!! json_encode([
+      ],
+      [
         '@context' => 'https://schema.org',
         '@type' => 'WebApplication',
         'name' => 'MangroveMap',
@@ -47,8 +48,12 @@
         'operatingSystem' => 'Web browser',
         'areaServed' => 'Southern Leyte, Philippines',
         'image' => asset('icon-512.png'),
-    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}
-  </script>
+      ],
+    ];
+  @endphp
+  @foreach ($jsonLd as $jsonLdItem)
+  <script type="application/ld+json">{!! json_encode($jsonLdItem, $jsonLdFlags) !!}</script>
+  @endforeach
   <link rel="icon" type="image/png" href="/favicon-round.png" />
   
   <!-- Leaflet GIS & Libraries -->
